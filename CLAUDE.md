@@ -38,7 +38,7 @@ Använd ingen lokal fil eller SQLite som lagring: Vercels servrar sparar inga fi
 ## Kodstil
 - Kod, variabelnamn och kommentarer på engelska. Gränssnittet på engelska.
 - Små, tydliga komponenter. Hellre läsbart än smart.
-- Bygg mobil först: sidan ska fungera på en smal skärm innan den görs bred.
+- Dator först: designen utgår från en datorskärm, men sidan ska gå att använda på telefon.
 - Typa API-svar med TypeScript-typer i `lib/transitous/types.ts`.
 - Felhantering: visa ett begripligt felmeddelande för användaren, logga detaljer på servern.
 
