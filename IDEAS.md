@@ -4,7 +4,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 
 ## Faser (MVP först)
 - [x] **Fas 0 – Grund:** Next.js-projekt, Tailwind, .gitignore, README, LICENSE (MIT), deploy till Vercel med en tom startsida.
-- [ ] **Fas 1 – Stationssök:** `/api/stations` mot Transitous geocode + sökbar rullgardin för start och mål.
+- [x] **Fas 1 – Stationssök:** `/api/stations` mot Transitous geocode + sökbar rullgardin för start och mål.
 - [ ] **Fas 2 – En resa:** `/api/plan` för en etapp, lista med resförslag (avgång, ankomst, restid, byten).
 - [ ] **Fas 3 – Karta och tidslinje:** rita delsträckorna på en Leaflet-karta, visa byten i en tidslinje.
 - [ ] **Fas 4 – Flera stopp:** etapper med eget datum och antal nätter. Resan sparas i URL:en så att den kan delas och laddas om.
@@ -20,6 +20,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [ ] **Bytesvarning:** flagga byten mellan olika operatörer eller stationer.
 - [ ] **Exportera:** delbar länk, kalenderfil (.ics), utskrift.
 - [ ] **Bokningslänkar:** länka varje delsträcka till operatörens bokningssida.
+- [ ] **Engelska stationsnamn:** sök och visa städer med engelskt namn (t.ex. "Rome" hittar Roma Termini, "Munich" hittar München Hbf). Transitous ger stationens lokala namn.
 - [ ] **Tester:** Vitest för nattågsregel och CO2-beräkning.
 
 ## Öppna frågor
