@@ -1,7 +1,9 @@
-// List of suggested connections for one leg. Click a row to see each train.
+// List of suggested connections for one leg. Click a connection to see each train and show it on the map.
 
 import type { Connection, ConnectionLeg, ConnectionStop } from "@/lib/transitous/types";
+import { legColor } from "@/lib/legColors";
 import { daysLater, formatDate, formatDuration, formatTime } from "@/lib/time";
+import Timeline from "./Timeline";
 
 function Time({ stop, relativeTo }: { stop: ConnectionStop; relativeTo?: ConnectionStop }) {
   const extraDays = relativeTo ? daysLater(relativeTo, stop) : 0;
@@ -21,9 +23,9 @@ function minutesBetween(a: string, b: string): number {
   return Math.round((Date.parse(b) - Date.parse(a)) / 60_000);
 }
 
-function LegRow({ leg, start }: { leg: ConnectionLeg; start: ConnectionStop }) {
+function LegRow({ leg, start, color }: { leg: ConnectionLeg; start: ConnectionStop; color: string }) {
   return (
-    <li className="flex gap-3 py-2">
+    <li className="flex gap-3 border-l-4 py-2 pl-3" style={{ borderColor: color }}>
       <div className="w-14 shrink-0 text-sm">
         <div><Time stop={leg.from} relativeTo={start} /></div>
         <div className="text-zinc-500"><Time stop={leg.to} relativeTo={start} /></div>
@@ -48,49 +50,88 @@ function LegRow({ leg, start }: { leg: ConnectionLeg; start: ConnectionStop }) {
   );
 }
 
-function ConnectionCard({ connection }: { connection: Connection }) {
+/** "Change at Köpenhamn H (25 min) · Hamburg Hbf (40 min)" */
+function ChangesLine({ legs }: { legs: ConnectionLeg[] }) {
+  if (legs.length < 2) return null;
+  const changes = legs.slice(1).map((leg, i) => `${leg.from.name} (${minutesBetween(legs[i].to.time, leg.from.time)} min)`);
+  return <p className="truncate text-xs text-zinc-500">Change at {changes.join(" · ")}</p>;
+}
+
+interface CardProps {
+  connection: Connection;
+  selected: boolean;
+  onSelect: () => void;
+}
+
+function ConnectionCard({ connection, selected, onSelect }: CardProps) {
   const { departure, arrival, legs } = connection;
   return (
-    <details className="group rounded-xl border border-zinc-200 dark:border-zinc-800">
-      <summary className="flex cursor-pointer list-none flex-wrap items-baseline gap-x-4 gap-y-1 p-4 hover:bg-zinc-50 dark:hover:bg-zinc-900">
-        <span className="text-lg font-semibold">
-          <Time stop={departure} /> – <Time stop={arrival} relativeTo={departure} />
+    <div
+      className={`rounded-xl border ${
+        selected ? "border-zinc-500 dark:border-zinc-400" : "border-zinc-200 dark:border-zinc-800"
+      }`}
+    >
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-expanded={selected}
+        className="flex w-full flex-col gap-2 rounded-xl p-4 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
+      >
+        <span className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-1">
+          <span className="text-lg font-semibold">
+            <Time stop={departure} /> – <Time stop={arrival} relativeTo={departure} />
+          </span>
+          <span className="text-sm text-zinc-600 dark:text-zinc-400">{formatDuration(connection.duration)}</span>
+          <span className="text-sm text-zinc-600 dark:text-zinc-400">
+            {connection.transfers === 0
+              ? "Direct"
+              : `${connection.transfers} change${connection.transfers > 1 ? "s" : ""}`}
+          </span>
+          <span className="w-full truncate text-sm text-zinc-500 sm:w-auto sm:flex-1 sm:text-right">
+            {legs.map((leg) => leg.name).join(" → ")}
+          </span>
         </span>
-        <span className="text-sm text-zinc-600 dark:text-zinc-400">{formatDuration(connection.duration)}</span>
-        <span className="text-sm text-zinc-600 dark:text-zinc-400">
-          {connection.transfers === 0
-            ? "Direct"
-            : `${connection.transfers} change${connection.transfers > 1 ? "s" : ""}`}
-        </span>
-        <span className="w-full truncate text-sm text-zinc-500 sm:w-auto sm:flex-1 sm:text-right">
-          {legs.map((leg) => leg.name).join(" → ")}
-        </span>
-      </summary>
-      <ol className="border-t border-zinc-200 px-4 py-2 dark:border-zinc-800">
-        {legs.map((leg, i) => (
-          <div key={i}>
-            {i > 0 && (
-              <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
-                Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
-              </p>
-            )}
-            <LegRow leg={leg} start={departure} />
-          </div>
-        ))}
-      </ol>
-    </details>
+        <Timeline connection={connection} />
+        <ChangesLine legs={legs} />
+      </button>
+      {selected && (
+        <ol className="border-t border-zinc-200 px-4 py-2 dark:border-zinc-800">
+          {legs.map((leg, i) => (
+            <div key={i}>
+              {i > 0 && (
+                <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
+                  Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
+                  {leg.from.name !== legs[i - 1].to.name && ` · go to ${leg.from.name}`}
+                </p>
+              )}
+              <LegRow leg={leg} start={departure} color={legColor(i)} />
+            </div>
+          ))}
+        </ol>
+      )}
+    </div>
   );
 }
 
 interface Props {
   connections: Connection[];
+  /** Position in the list of the connection shown on the map. */
+  selectedIndex: number;
+  onSelect: (index: number) => void;
   /** Fetches later connections. Missing when there are no more to fetch. */
   onLoadLater?: () => void;
   loadingLater?: boolean;
   laterError?: string;
 }
 
-export default function ConnectionList({ connections, onLoadLater, loadingLater, laterError }: Props) {
+export default function ConnectionList({
+  connections,
+  selectedIndex,
+  onSelect,
+  onLoadLater,
+  loadingLater,
+  laterError,
+}: Props) {
   if (connections.length === 0) {
     return (
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -105,7 +146,7 @@ export default function ConnectionList({ connections, onLoadLater, loadingLater,
         {connections.length} connections · {formatDate(first.time, first.tz)}
       </h2>
       {connections.map((connection, i) => (
-        <ConnectionCard key={i} connection={connection} />
+        <ConnectionCard key={i} connection={connection} selected={i === selectedIndex} onSelect={() => onSelect(i)} />
       ))}
       {laterError && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">

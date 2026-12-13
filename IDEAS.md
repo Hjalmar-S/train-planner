@@ -6,7 +6,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [x] **Fas 0 – Grund:** Next.js-projekt, Tailwind, .gitignore, README, LICENSE (MIT), deploy till Vercel med en tom startsida.
 - [x] **Fas 1 – Stationssök:** `/api/stations` mot Transitous geocode + sökbar rullgardin för start och mål.
 - [x] **Fas 2 – En resa:** `/api/plan` för en etapp, lista med resförslag (avgång, ankomst, restid, byten).
-- [ ] **Fas 3 – Karta och tidslinje:** rita delsträckorna på en Leaflet-karta, visa byten i en tidslinje.
+- [x] **Fas 3 – Karta och tidslinje:** rita delsträckorna på en Leaflet-karta, visa byten i en tidslinje. Samma station från två tidtabellskällor (t.ex. Köpenhamn H/København H) visas som en station.
 - [ ] **Fas 4 – Flera stopp:** etapper med eget datum och antal nätter. Resan sparas i URL:en så att den kan delas och laddas om.
 - [ ] **Fas 5 – Filter:** minsta bytestid och nattåg av/på.
 - [ ] **Fas 6 – CO2:** jämförelse mot flyg (kräver vald källa för utsläppsfaktorer).

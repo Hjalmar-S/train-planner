@@ -82,6 +82,15 @@ export interface Place {
   cancelled?: boolean;
 }
 
+/** A line encoded with Google's polyline format. */
+export interface EncodedPolyline {
+  points: string;
+  /** Number of decimals in the coordinates (6 for /api/v6/plan). */
+  precision: number;
+  /** Number of points in the line. */
+  length: number;
+}
+
 /** One part of an itinerary: a train ride or a walk between platforms/stations. */
 export interface PlanLeg {
   mode: Mode | "WALK";
@@ -103,6 +112,8 @@ export interface PlanLeg {
   /** Name to show, e.g. "ICE 873". */
   displayName?: string;
   cancelled?: boolean;
+  /** The track the train runs on. Empty when `detailedLegs=false`. */
+  legGeometry?: EncodedPolyline;
 }
 
 /** One suggested journey from start to destination. */
@@ -134,7 +145,12 @@ export interface ConnectionStop {
   /** Time zone used to show the time (the station's local time). */
   tz?: string;
   track?: string;
+  lat: number;
+  lon: number;
 }
+
+/** A point on the map: [latitude, longitude]. */
+export type LatLon = [number, number];
 
 /** One train ride in a connection. */
 export interface ConnectionLeg {
@@ -147,6 +163,8 @@ export interface ConnectionLeg {
   headsign?: string;
   from: ConnectionStop;
   to: ConnectionStop;
+  /** The track the train runs on, thinned out to keep the answer small. */
+  path: LatLon[];
 }
 
 /** One suggested journey, simplified for the browser. */
