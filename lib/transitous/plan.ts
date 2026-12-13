@@ -1,5 +1,6 @@
 // Connections between two stations, on top of Transitous plan.
 import { cacheLife } from "next/cache";
+import { decodePolyline, distanceKm, thinOut } from "@/lib/polyline";
 import { transitousGet } from "./client";
 import { countPlanCall } from "./planLimit";
 import type {
@@ -15,8 +16,56 @@ import type {
 /** How many connections we ask for per search (Transitous default is 5). */
 const CONNECTIONS_PER_PAGE = 8;
 
+/** Points on a drawn track are kept at least this far apart. */
+const PATH_POINT_SPACING_KM = 2;
+
+/**
+ * Two stops closer than this are treated as the same station.
+ * The same station can come from two timetable sources under different names
+ * (e.g. "Köpenhamn H" from the Swedish data and "København H" from the Danish).
+ */
+const SAME_STATION_KM = 0.3;
+
 function toStop(place: Place, time: string): ConnectionStop {
-  return { name: place.name, time, tz: place.tz, track: place.track };
+  return { name: place.name, time, tz: place.tz, track: place.track, lat: place.lat, lon: place.lon };
+}
+
+function toPath(leg: PlanLeg) {
+  const geometry = leg.legGeometry;
+  if (geometry?.points) {
+    return thinOut(decodePolyline(geometry.points, geometry.precision), PATH_POINT_SPACING_KM);
+  }
+  // No track shape: draw a straight line from station to station.
+  return thinOut([[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]], PATH_POINT_SPACING_KM);
+}
+
+function sameStation(a: ConnectionStop, b: ConnectionStop): boolean {
+  return distanceKm([a.lat, a.lon], [b.lat, b.lon]) < SAME_STATION_KM;
+}
+
+/**
+ * Clean up rides where one station appears twice under different names.
+ * - A change at "the same" station gets one name, so it doesn't look like a walk between two stations.
+ * - If the same train simply continues (same name, no waiting), the two rides become one.
+ */
+function tidyLegs(legs: ConnectionLeg[]): ConnectionLeg[] {
+  const result: ConnectionLeg[] = [];
+  for (const leg of legs) {
+    const previous = result[result.length - 1];
+    if (!previous || !sameStation(previous.to, leg.from)) {
+      result.push(leg);
+    } else if (previous.name === leg.name && previous.to.time === leg.from.time) {
+      result[result.length - 1] = {
+        ...previous,
+        headsign: leg.headsign ?? previous.headsign,
+        to: leg.to,
+        path: [...previous.path, ...leg.path],
+      };
+    } else {
+      result.push({ ...leg, from: { ...leg.from, name: previous.to.name } });
+    }
+  }
+  return result;
 }
 
 function toLeg(leg: PlanLeg): ConnectionLeg {
@@ -33,6 +82,7 @@ function toLeg(leg: PlanLeg): ConnectionLeg {
     headsign: leg.headsign || undefined,
     from: toStop(leg.from, leg.startTime),
     to: toStop(leg.to, leg.endTime),
+    path: toPath(leg),
   };
 }
 
@@ -63,8 +113,8 @@ export async function searchConnections(
     ...(cursor ? { pageCursor: cursor } : {}),
     // Trains only (RAIL covers high-speed, long-distance, night, regional and suburban trains).
     transitModes: "RAIL",
-    // We don't draw a map yet (phase 3), so skip the line shapes. Keeps the answer small.
-    detailedLegs: "false",
+    // Track shapes for the map. We skip the walking routes inside stations.
+    detailedLegs: "true",
     detailedTransfers: "false",
   });
 
@@ -72,12 +122,13 @@ export async function searchConnections(
     const rides = itinerary.legs.filter((leg) => leg.mode !== "WALK");
     const first = itinerary.legs[0];
     const last = itinerary.legs[itinerary.legs.length - 1];
+    const legs = tidyLegs(rides.map(toLeg));
     return {
       departure: toStop(rides[0]?.from ?? first.from, itinerary.startTime),
       arrival: toStop(rides[rides.length - 1]?.to ?? last.to, itinerary.endTime),
       duration: itinerary.duration,
-      transfers: itinerary.transfers,
-      legs: rides.map(toLeg),
+      transfers: Math.max(legs.length - 1, 0),
+      legs,
     };
   });
   return { connections, laterCursor: plan.nextPageCursor || undefined };

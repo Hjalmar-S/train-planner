@@ -3,11 +3,18 @@
 // Start, destination and departure time for one leg, plus the list of connections.
 // Searching only starts when the user clicks "Search" (each search may cost a call to Transitous).
 
+import dynamic from "next/dynamic";
 import { useState, useSyncExternalStore } from "react";
 import type { Connection, ConnectionsPage, Station } from "@/lib/transitous/types";
 import { localToUtc, todayIn } from "@/lib/time";
 import StationSearch from "./StationSearch";
 import ConnectionList from "./ConnectionList";
+
+// Leaflet reads `window` when it is imported, so the map is only loaded in the browser.
+const RouteMap = dynamic(() => import("./RouteMap"), {
+  ssr: false,
+  loading: () => <div className="h-full w-full animate-pulse bg-zinc-100 dark:bg-zinc-900" />,
+});
 
 type Status = "idle" | "loading" | "done" | "error";
 
@@ -39,6 +46,8 @@ export default function TripForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [connections, setConnections] = useState<Connection[]>([]);
+  /** The connection shown on the map and opened in the list. */
+  const [selectedIndex, setSelectedIndex] = useState(0);
   // For "Later trains": the search we did, and where Transitous said the next page starts.
   const [lastSearch, setLastSearch] = useState<URLSearchParams | null>(null);
   const [laterCursor, setLaterCursor] = useState<string | undefined>();
@@ -59,6 +68,7 @@ export default function TripForm() {
     try {
       const page = await fetchConnections(params);
       setConnections(page.connections);
+      setSelectedIndex(0);
       setLastSearch(params);
       setLaterCursor(page.laterCursor);
       setStatus("done");
@@ -87,8 +97,12 @@ export default function TripForm() {
     }
   }
 
+  const selected = status === "done" ? connections[selectedIndex] : undefined;
+
   return (
-    <div className="flex flex-col gap-4">
+    // Desktop: form and list on the left, map on the right (it stays in view while scrolling).
+    // Phone: form, then map, then list.
+    <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
       <form
         onSubmit={search}
         className="flex flex-col gap-4 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
@@ -131,19 +145,27 @@ export default function TripForm() {
         <p className="text-xs text-zinc-500">Times are local time at each station.</p>
       </form>
 
-      {status === "error" && (
-        <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
-          {errorMessage}
-        </p>
-      )}
-      {status === "done" && (
-        <ConnectionList
-          connections={connections}
-          onLoadLater={laterCursor ? loadLater : undefined}
-          loadingLater={loadingMore}
-          laterError={moreError}
-        />
-      )}
+      <div className="isolate h-64 overflow-hidden rounded-xl border border-zinc-200 dark:border-zinc-800 lg:sticky lg:top-4 lg:col-start-2 lg:row-span-2 lg:row-start-1 lg:h-[calc(100vh-2rem)]">
+        <RouteMap connection={selected} />
+      </div>
+
+      <div className="flex flex-col gap-4 lg:col-start-1">
+        {status === "error" && (
+          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700 dark:bg-red-950 dark:text-red-300">
+            {errorMessage}
+          </p>
+        )}
+        {status === "done" && (
+          <ConnectionList
+            connections={connections}
+            selectedIndex={selectedIndex}
+            onSelect={setSelectedIndex}
+            onLoadLater={laterCursor ? loadLater : undefined}
+            loadingLater={loadingMore}
+            laterError={moreError}
+          />
+        )}
+      </div>
     </div>
   );
 }
