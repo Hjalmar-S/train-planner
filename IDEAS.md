@@ -20,6 +20,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [ ] **Bytesvarning:** flagga byten mellan olika operatörer eller stationer.
 - [ ] **Exportera:** delbar länk, kalenderfil (.ics), utskrift.
 - [ ] **Bokningslänkar:** länka varje delsträcka till operatörens bokningssida.
+- [ ] **Engelska stationsnamn:** sök och visa städer med engelskt namn (t.ex. "Rome" hittar Roma Termini, "Munich" hittar München Hbf). Transitous ger stationens lokala namn.
 - [ ] **Tester:** Vitest för nattågsregel och CO2-beräkning.
 
 ## Öppna frågor
