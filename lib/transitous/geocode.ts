@@ -14,7 +14,7 @@ const TRAIN_MODES: Mode[] = [
   "SUBURBAN",
 ];
 
-/** How many matches we ask Transitous for (many are bus/tram stops we drop). */
+/** How many matches we ask Transitous for (some are bus/tram stops or duplicates that we drop). */
 const FETCH_COUNT = 20;
 /** How many stations we show in the dropdown. */
 export const MAX_STATIONS = 8;
@@ -63,6 +63,9 @@ export async function searchStations(query: string): Promise<Station[]> {
     text: query,
     type: "STOP",
     language: "en",
+    // Ranks train stations first. Without it, e.g. "madrid" only returns bus stops named Madrid.
+    // It is not a strict filter, so we still check the modes ourselves below.
+    mode: "RAIL",
     numResults: String(FETCH_COUNT),
   });
 
@@ -71,7 +74,8 @@ export async function searchStations(query: string): Promise<Station[]> {
   for (const match of matches) {
     if (!isTrainStation(match)) continue;
     // The same station can come from several data feeds. Keep the first (best) one.
-    const key = `${match.name}|${match.country}`;
+    // "Paris-Est" and "Paris Est" count as the same name.
+    const key = `${match.name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")}|${match.country}`;
     if (seen.has(key)) continue;
     seen.add(key);
     stations.push(toStation(match));
