@@ -159,3 +159,10 @@ export interface Connection {
   /** Only the train rides; walks between platforms are left out. */
   legs: ConnectionLeg[];
 }
+
+/** What our /api/plan returns. */
+export interface ConnectionsPage {
+  connections: Connection[];
+  /** Pass back as `cursor` to get the next, later connections. */
+  laterCursor?: string;
+}

@@ -82,7 +82,15 @@ function ConnectionCard({ connection }: { connection: Connection }) {
   );
 }
 
-export default function ConnectionList({ connections }: { connections: Connection[] }) {
+interface Props {
+  connections: Connection[];
+  /** Fetches later connections. Missing when there are no more to fetch. */
+  onLoadLater?: () => void;
+  loadingLater?: boolean;
+  laterError?: string;
+}
+
+export default function ConnectionList({ connections, onLoadLater, loadingLater, laterError }: Props) {
   if (connections.length === 0) {
     return (
       <p className="text-sm text-zinc-600 dark:text-zinc-400">
@@ -99,6 +107,21 @@ export default function ConnectionList({ connections }: { connections: Connectio
       {connections.map((connection, i) => (
         <ConnectionCard key={i} connection={connection} />
       ))}
+      {laterError && (
+        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+          {laterError}
+        </p>
+      )}
+      {onLoadLater && (
+        <button
+          type="button"
+          onClick={onLoadLater}
+          disabled={loadingLater}
+          className="self-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+        >
+          {loadingLater ? "Loading…" : "Later trains"}
+        </button>
+      )}
     </section>
   );
 }

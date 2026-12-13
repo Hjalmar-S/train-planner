@@ -4,12 +4,20 @@
 // Searching only starts when the user clicks "Search" (each search may cost a call to Transitous).
 
 import { useState, useSyncExternalStore } from "react";
-import type { Connection, Station } from "@/lib/transitous/types";
+import type { Connection, ConnectionsPage, Station } from "@/lib/transitous/types";
 import { localToUtc, todayIn } from "@/lib/time";
 import StationSearch from "./StationSearch";
 import ConnectionList from "./ConnectionList";
 
 type Status = "idle" | "loading" | "done" | "error";
+
+/** Ask our own /api/plan. Throws an Error with a readable message if it fails. */
+async function fetchConnections(params: URLSearchParams): Promise<ConnectionsPage> {
+  const res = await fetch(`/api/plan?${params}`);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error ?? "Search failed.");
+  return data;
+}
 
 const inputClass =
   "w-full rounded-lg border border-zinc-300 bg-white px-3 py-2 text-base outline-none focus:border-zinc-500 focus:ring-2 focus:ring-zinc-200 dark:border-zinc-700 dark:bg-zinc-900 dark:focus:ring-zinc-700";
@@ -31,6 +39,11 @@ export default function TripForm() {
   const [status, setStatus] = useState<Status>("idle");
   const [errorMessage, setErrorMessage] = useState("");
   const [connections, setConnections] = useState<Connection[]>([]);
+  // For "Later trains": the search we did, and where Transitous said the next page starts.
+  const [lastSearch, setLastSearch] = useState<URLSearchParams | null>(null);
+  const [laterCursor, setLaterCursor] = useState<string | undefined>();
+  const [loadingMore, setLoadingMore] = useState(false);
+  const [moreError, setMoreError] = useState("");
 
   const canSearch = from !== null && to !== null && date !== "" && time !== "" && status !== "loading";
 
@@ -42,15 +55,35 @@ export default function TripForm() {
     const params = new URLSearchParams({ from: from.id, to: to.id, time: departure.toISOString() });
 
     setStatus("loading");
+    setMoreError("");
     try {
-      const res = await fetch(`/api/plan?${params}`);
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.error ?? "Search failed.");
-      setConnections(data.connections);
+      const page = await fetchConnections(params);
+      setConnections(page.connections);
+      setLastSearch(params);
+      setLaterCursor(page.laterCursor);
       setStatus("done");
     } catch (error) {
       setErrorMessage(error instanceof Error ? error.message : "Search failed.");
       setStatus("error");
+    }
+  }
+
+  /** Fetch the next, later connections and add them to the end of the list. */
+  async function loadLater() {
+    if (!lastSearch || !laterCursor) return;
+    const params = new URLSearchParams(lastSearch);
+    params.set("cursor", laterCursor);
+
+    setLoadingMore(true);
+    setMoreError("");
+    try {
+      const page = await fetchConnections(params);
+      setConnections((current) => [...current, ...page.connections]);
+      setLaterCursor(page.laterCursor);
+    } catch (error) {
+      setMoreError(error instanceof Error ? error.message : "Search failed.");
+    } finally {
+      setLoadingMore(false);
     }
   }
 
@@ -103,7 +136,14 @@ export default function TripForm() {
           {errorMessage}
         </p>
       )}
-      {status === "done" && <ConnectionList connections={connections} />}
+      {status === "done" && (
+        <ConnectionList
+          connections={connections}
+          onLoadLater={laterCursor ? loadLater : undefined}
+          loadingLater={loadingMore}
+          laterError={moreError}
+        />
+      )}
     </div>
   );
 }

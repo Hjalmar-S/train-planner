@@ -1,4 +1,4 @@
-// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>
+// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&cursor=<laterCursor>]
 // Returns train connections for one leg of a trip. Calls Transitous plan (cached, with a daily cap).
 import type { NextRequest } from "next/server";
 import { searchConnections } from "@/lib/transitous/plan";
@@ -7,6 +7,8 @@ import { planLimitReached } from "@/lib/transitous/planLimit";
 /** Times are rounded down to this many minutes, so similar searches share a cache entry. */
 const ROUND_MINUTES = 15;
 const MAX_ID_LENGTH = 200;
+/** Transitous page cursors look like "LATER|1800440520". */
+const CURSOR_PATTERN = /^(EARLIER|LATER)\|\d{1,12}$/;
 
 function badRequest(error: string) {
   return Response.json({ error }, { status: 400 });
@@ -17,6 +19,7 @@ export async function GET(request: NextRequest) {
   const from = params.get("from") ?? "";
   const to = params.get("to") ?? "";
   const time = new Date(params.get("time") ?? "");
+  const cursor = params.get("cursor") ?? undefined;
 
   if (!from || !to || from.length > MAX_ID_LENGTH || to.length > MAX_ID_LENGTH) {
     return badRequest("Choose both a start and a destination station.");
@@ -26,6 +29,10 @@ export async function GET(request: NextRequest) {
   }
   if (Number.isNaN(time.getTime())) {
     return badRequest("Choose a valid date and time.");
+  }
+
+  if (cursor && !CURSOR_PATTERN.test(cursor)) {
+    return badRequest("Invalid page.");
   }
 
   const step = ROUND_MINUTES * 60_000;
@@ -39,14 +46,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const connections = await searchConnections(from, to, rounded);
-    return Response.json(
-      { connections },
-      {
-        // Let the browser and Vercel's CDN reuse the answer for a while too.
-        headers: { "Cache-Control": "public, max-age=300, s-maxage=900" },
-      },
-    );
+    const page = await searchConnections(from, to, rounded, cursor);
+    return Response.json(page, {
+      // Let the browser and Vercel's CDN reuse the answer for a while too.
+      headers: { "Cache-Control": "public, max-age=300, s-maxage=900" },
+    });
   } catch (error) {
     console.error("[api/plan]", error);
     return Response.json(
