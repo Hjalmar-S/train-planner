@@ -1,0 +1,28 @@
+# IDEAS.md – Backlog och prioritering
+
+Status: [ ] ej påbörjad · [~] pågår · [x] klar
+
+## Faser (MVP först)
+- [~] **Fas 0 – Grund:** Next.js-projekt, Tailwind, .gitignore, README, LICENSE (MIT), deploy till Vercel med en tom startsida.
+- [ ] **Fas 1 – Stationssök:** `/api/stations` mot Transitous geocode + sökbar rullgardin för start och mål.
+- [ ] **Fas 2 – En resa:** `/api/plan` för en etapp, lista med resförslag (avgång, ankomst, restid, byten).
+- [ ] **Fas 3 – Karta och tidslinje:** rita delsträckorna på en Leaflet-karta, visa byten i en tidslinje.
+- [ ] **Fas 4 – Flera stopp:** etapper med eget datum och antal nätter. Resan sparas i URL:en så att den kan delas och laddas om.
+- [ ] **Fas 5 – Filter:** minsta bytestid och nattåg av/på.
+- [ ] **Fas 6 – CO2:** jämförelse mot flyg (kräver vald källa för utsläppsfaktorer).
+- [ ] **Fas 7 – Spara resor:** Supabase, konto eller delbar länk. Kort integritetstext, Supabase-projekt i EU-region, inga spårningscookies.
+
+## Senare idéer
+- [ ] **Interrail-kalkyl:** lönar sig passet jämfört med styckbiljetter? (kräver en priskälla – Transitous har inga priser)
+- [ ] **Liveläge:** förseningar och inställda tåg från realtidsdata.
+- [ ] **Restidskarta:** vart når man på X timmar från en station? (tung användning – kräver egen MOTIS-server)
+- [ ] **Flexibla datum:** jämför restid några dagar framåt.
+- [ ] **Bytesvarning:** flagga byten mellan olika operatörer eller stationer.
+- [ ] **Exportera:** delbar länk, kalenderfil (.ics), utskrift.
+- [ ] **Bokningslänkar:** länka varje delsträcka till operatörens bokningssida.
+- [ ] **Tester:** Vitest för nattågsregel och CO2-beräkning.
+
+## Öppna frågor
+- Källa för utsläppsfaktorer (EEA? Naturvårdsverket?)
+- Ska gränssnittet även finnas på svenska? (Om ja: samla UI-texter i `lib/strings.ts` från fas 1.)
+- Namn och domän för sidan
