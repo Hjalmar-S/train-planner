@@ -29,7 +29,7 @@ Använd ingen lokal fil eller SQLite som lagring: Vercels servrar sparar inga fi
 - **Alla anrop till Transitous går via vår backend** (Next.js route handlers under `app/api/`), aldrig direkt från webbläsaren. Då kan vi cacha, sätta User-Agent och senare byta till en egen MOTIS-server genom att ändra en enda miljövariabel.
 - **Varje anrop till Transitous** ska ha headern `User-Agent: tagreseplanerare/<version> (<kontakt-URL eller e-post>)`. Kontaktuppgiften läses från miljövariabeln `TRANSITOUS_CONTACT`.
 - **Bas-URL** läses från `TRANSITOUS_BASE_URL` (standard `https://api.transitous.org`, utan `/api`). Koden lägger till `/api/<version>/<endpoint>`.
-- **Tak för plan-anrop.** `/api/plan` har en dygnsgräns totalt (t.ex. 500) och per IP (t.ex. 30/timme). När gränsen nås: svara med ett vänligt felmeddelande, anropa inte Transitous. Sökning startar bara när användaren klickar "Sök".
+- **Tak för plan-anrop.** `/api/plan` har en enkel dygnsgräns totalt (200 anrop till Transitous, `lib/transitous/planLimit.ts`). Ingen gräns per IP och inga IP-adresser sparas (appen är för några få personer). När gränsen nås: svara med ett vänligt felmeddelande, anropa inte Transitous. Sökning startar bara när användaren klickar "Sök".
 - **Håll nere antalet plan-anrop.** Inga anrop i bakgrunden, inga automatiska omförsök i loop, inga anrop vid varje tangenttryckning. Cacha svar (se SPEC.md).
 - **Hemligheter** (nycklar, lösenord) ligger bara i `.env.local` och i Vercels Environment Variables. Aldrig i koden. `.env*` ska stå i `.gitignore`.
 - **Kontrollera API:t mot källan.** Innan du skriver kod mot ett Transitous-endpoint: läs aktuell OpenAPI-specifikation (länkas från transitous.org/api) eller gör ett testanrop. Gissa inte fältnamn eller versionsnummer i sökvägen.
