@@ -48,6 +48,8 @@ export default function TripForm() {
   const [connections, setConnections] = useState<Connection[]>([]);
   /** The connection shown on the map and opened in the list. */
   const [selectedIndex, setSelectedIndex] = useState(0);
+  /** Whether the selected connection's details are open in the list. The map keeps showing it either way. */
+  const [expanded, setExpanded] = useState(true);
   // For "Later trains": the search we did, and where Transitous said the next page starts.
   const [lastSearch, setLastSearch] = useState<URLSearchParams | null>(null);
   const [laterCursor, setLaterCursor] = useState<string | undefined>();
@@ -69,6 +71,7 @@ export default function TripForm() {
       const page = await fetchConnections(params);
       setConnections(page.connections);
       setSelectedIndex(0);
+      setExpanded(true);
       setLastSearch(params);
       setLaterCursor(page.laterCursor);
       setStatus("done");
@@ -94,6 +97,16 @@ export default function TripForm() {
       setMoreError(error instanceof Error ? error.message : "Search failed.");
     } finally {
       setLoadingMore(false);
+    }
+  }
+
+  /** Clicking the open connection closes it; clicking another one opens that one instead. */
+  function selectConnection(index: number) {
+    if (index === selectedIndex) {
+      setExpanded((open) => !open);
+    } else {
+      setSelectedIndex(index);
+      setExpanded(true);
     }
   }
 
@@ -159,7 +172,9 @@ export default function TripForm() {
           <ConnectionList
             connections={connections}
             selectedIndex={selectedIndex}
-            onSelect={setSelectedIndex}
+            expanded={expanded}
+            onSelect={selectConnection}
+            onCollapse={() => setExpanded(false)}
             onLoadLater={laterCursor ? loadLater : undefined}
             loadingLater={loadingMore}
             laterError={moreError}

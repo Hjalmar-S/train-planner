@@ -1,4 +1,5 @@
 // List of suggested connections for one leg. Click a connection to see each train and show it on the map.
+// Click it again (or press Escape, or "Hide details") to fold the details away.
 
 import type { Connection, ConnectionLeg, ConnectionStop } from "@/lib/transitous/types";
 import { legColor } from "@/lib/legColors";
@@ -59,14 +60,21 @@ function ChangesLine({ legs }: { legs: ConnectionLeg[] }) {
 
 interface CardProps {
   connection: Connection;
+  /** Shown on the map. */
   selected: boolean;
+  /** Details (each train) are open. */
+  expanded: boolean;
   onSelect: () => void;
+  onCollapse: () => void;
 }
 
-function ConnectionCard({ connection, selected, onSelect }: CardProps) {
+function ConnectionCard({ connection, selected, expanded, onSelect, onCollapse }: CardProps) {
   const { departure, arrival, legs } = connection;
   return (
     <div
+      onKeyDown={(event) => {
+        if (event.key === "Escape" && expanded) onCollapse();
+      }}
       className={`rounded-xl border ${
         selected ? "border-zinc-500 dark:border-zinc-400" : "border-zinc-200 dark:border-zinc-800"
       }`}
@@ -74,7 +82,7 @@ function ConnectionCard({ connection, selected, onSelect }: CardProps) {
       <button
         type="button"
         onClick={onSelect}
-        aria-expanded={selected}
+        aria-expanded={expanded}
         className="flex w-full flex-col gap-2 rounded-xl p-4 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
       >
         <span className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-1">
@@ -94,20 +102,29 @@ function ConnectionCard({ connection, selected, onSelect }: CardProps) {
         <Timeline connection={connection} />
         <ChangesLine legs={legs} />
       </button>
-      {selected && (
-        <ol className="border-t border-zinc-200 px-4 py-2 dark:border-zinc-800">
-          {legs.map((leg, i) => (
-            <div key={i}>
-              {i > 0 && (
-                <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
-                  Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
-                  {leg.from.name !== legs[i - 1].to.name && ` · go to ${leg.from.name}`}
-                </p>
-              )}
-              <LegRow leg={leg} start={departure} color={legColor(i)} />
-            </div>
-          ))}
-        </ol>
+      {expanded && (
+        <div className="border-t border-zinc-200 px-4 py-2 dark:border-zinc-800">
+          <ol>
+            {legs.map((leg, i) => (
+              <div key={i}>
+                {i > 0 && (
+                  <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
+                    Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
+                    {leg.from.name !== legs[i - 1].to.name && ` · go to ${leg.from.name}`}
+                  </p>
+                )}
+                <LegRow leg={leg} start={departure} color={legColor(i)} />
+              </div>
+            ))}
+          </ol>
+          <button
+            type="button"
+            onClick={onCollapse}
+            className="mt-1 text-sm text-zinc-600 underline hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+          >
+            Hide details
+          </button>
+        </div>
       )}
     </div>
   );
@@ -117,7 +134,11 @@ interface Props {
   connections: Connection[];
   /** Position in the list of the connection shown on the map. */
   selectedIndex: number;
+  /** Whether the selected connection's details are open. */
+  expanded: boolean;
+  /** Called with the clicked connection. Clicking the open one again closes it. */
   onSelect: (index: number) => void;
+  onCollapse: () => void;
   /** Fetches later connections. Missing when there are no more to fetch. */
   onLoadLater?: () => void;
   loadingLater?: boolean;
@@ -127,7 +148,9 @@ interface Props {
 export default function ConnectionList({
   connections,
   selectedIndex,
+  expanded,
   onSelect,
+  onCollapse,
   onLoadLater,
   loadingLater,
   laterError,
@@ -146,7 +169,14 @@ export default function ConnectionList({
         {connections.length} connections · {formatDate(first.time, first.tz)}
       </h2>
       {connections.map((connection, i) => (
-        <ConnectionCard key={i} connection={connection} selected={i === selectedIndex} onSelect={() => onSelect(i)} />
+        <ConnectionCard
+          key={i}
+          connection={connection}
+          selected={i === selectedIndex}
+          expanded={expanded && i === selectedIndex}
+          onSelect={() => onSelect(i)}
+          onCollapse={onCollapse}
+        />
       ))}
       {laterError && (
         <p role="alert" className="text-sm text-red-700 dark:text-red-300">
