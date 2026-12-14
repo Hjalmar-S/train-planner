@@ -71,7 +71,7 @@ Endpoints vi använder:
 - Lyft fram nattåg som ett sätt att spara en hotellnatt.
 
 ### 5. Minsta bytestid
-- Reglage i minuter (t.ex. 0/10/20/30/45/60).
+- Fält där man skriver valfritt antal minuter (0–180).
 - Skickas med i `plan`-anropet som `minTransferTime` (minuter). 0 = tidtabellens egna bytestider. Sparas i URL:en (`change=20`). Ändrad bytestid kräver ny sökning.
 
 ### 6. Sparade resor

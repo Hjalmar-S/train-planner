@@ -16,8 +16,13 @@ export const MAX_VIA_STOPS = 2;
 
 export const DEFAULT_TIME = "08:00";
 
-/** Choices for the shortest time to change trains, in minutes. 0 = the timetable's own times per station. */
-export const MIN_CHANGE_OPTIONS = [0, 10, 20, 30, 45, 60];
+/** Longest "shortest time to change trains" the user can choose, in minutes. */
+export const MAX_MIN_CHANGE = 180;
+
+/** Is this a valid shortest change time? Whole minutes from 0 (= the timetable's own times) to MAX_MIN_CHANGE. */
+export function isValidMinChange(minutes: number): boolean {
+  return Number.isInteger(minutes) && minutes >= 0 && minutes <= MAX_MIN_CHANGE;
+}
 export const MAX_NIGHTS = 60;
 
 /** A stay at a stop on the way: how many nights, and when to leave afterwards (local time). */
@@ -39,7 +44,7 @@ export interface Trip {
   /** Departure from the start: "YYYY-MM-DD" (empty = tomorrow) and "HH:MM". */
   date: string;
   time: string;
-  /** Shortest time to change trains, in minutes (one of MIN_CHANGE_OPTIONS). */
+  /** Shortest time to change trains, in minutes (0 = the timetable's own times). */
   minChange: number;
   /** Show night trains, leave them out, or show only them. */
   night: NightFilter;
@@ -169,7 +174,7 @@ export function tripFromSearchParams(params: URLSearchParams): Trip | null {
     // A missing date becomes tomorrow.
     date: DATE_PATTERN.test(date) ? date : "",
     time: TIME_PATTERN.test(time) ? time : DEFAULT_TIME,
-    minChange: MIN_CHANGE_OPTIONS.includes(minChange) ? minChange : 0,
+    minChange: isValidMinChange(minChange) ? minChange : 0,
     night: NIGHT_FILTERS.includes(night) ? night : "include",
   };
 }

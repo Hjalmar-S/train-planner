@@ -2,7 +2,7 @@
 // Returns train connections for one leg of a trip. Calls Transitous plan (cached, with a daily cap).
 import type { NextRequest } from "next/server";
 import { searchConnections } from "@/lib/transitous/plan";
-import { MAX_VIA_STOPS, MIN_CHANGE_OPTIONS } from "@/lib/trip";
+import { isValidMinChange, MAX_VIA_STOPS } from "@/lib/trip";
 import { planLimitReached } from "@/lib/transitous/planLimit";
 
 /** Times are rounded down to this many minutes, so similar searches share a cache entry. */
@@ -47,7 +47,7 @@ export async function GET(request: NextRequest) {
     return badRequest("Two stops in a row are the same station.");
   }
 
-  if (!MIN_CHANGE_OPTIONS.includes(minChange)) {
+  if (!isValidMinChange(minChange)) {
     return badRequest("Invalid minimum change time.");
   }
 
