@@ -190,10 +190,12 @@ interface Props {
   onAddStationChange: (station: string) => void;
   sortOrder: SortOrder;
   onSortOrderChange: (order: SortOrder) => void;
-  /** Fetches later connections. Missing when there are no more to fetch. */
-  onLoadLater?: () => void;
-  loadingLater?: boolean;
-  laterError?: string;
+  /** Fetches more connections. Missing when there are no more to fetch. */
+  onLoadMore?: () => void;
+  /** "later" after a normal search; "earlier" after an "Arrive by" search (the button is then above the list). */
+  moreDirection: "later" | "earlier";
+  loadingMore?: boolean;
+  moreError?: string;
 }
 
 export default function ConnectionList({
@@ -208,15 +210,37 @@ export default function ConnectionList({
   onAddStationChange,
   sortOrder,
   onSortOrderChange,
-  onLoadLater,
-  loadingLater,
-  laterError,
+  onLoadMore,
+  moreDirection,
+  loadingMore,
+  moreError,
 }: Props) {
+  const moreLabel = moreDirection === "later" ? "Later trains" : "Earlier trains";
+  const moreButton = onLoadMore && (
+    <button
+      type="button"
+      onClick={onLoadMore}
+      disabled={loadingMore}
+      className="self-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
+    >
+      {loadingMore ? "Loading…" : moreLabel}
+    </button>
+  );
+  const moreErrorLine = moreError && (
+    <p role="alert" className="text-sm text-red-700 dark:text-red-300">
+      {moreError}
+    </p>
+  );
+
   if (connections.length === 0) {
     return (
-      <p className="text-sm text-zinc-600 dark:text-zinc-400">
-        No train connections found for this time. Try another date or time.
-      </p>
+      <section className="flex flex-col gap-2">
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          No train connections found for this time. Try another date or time.
+        </p>
+        {moreDirection === "earlier" && moreErrorLine}
+        {moreDirection === "earlier" && moreButton}
+      </section>
     );
   }
   const first = connections[0].departure;
@@ -254,11 +278,13 @@ export default function ConnectionList({
           </select>
         </label>
       </div>
+      {moreDirection === "earlier" && moreErrorLine}
+      {moreDirection === "earlier" && moreButton}
       {shown.length === 0 && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {nightFilter === "only"
-            ? "None of these connections fits your settings. Try “Later trains”, or search from the evening (e.g. 18:00) to find night trains."
-            : "None of these connections fits your settings. Try “Later trains”, or change the settings above."}
+            ? `None of these connections fits your settings. Try “${moreLabel}”, or search from the evening (e.g. 18:00) to find night trains.`
+            : `None of these connections fits your settings. Try “${moreLabel}”, or change the settings above.`}
         </p>
       )}
       {shown.map(({ connection, index }) => (
@@ -273,21 +299,8 @@ export default function ConnectionList({
           onAddStationChange={onAddStationChange}
         />
       ))}
-      {laterError && (
-        <p role="alert" className="text-sm text-red-700 dark:text-red-300">
-          {laterError}
-        </p>
-      )}
-      {onLoadLater && (
-        <button
-          type="button"
-          onClick={onLoadLater}
-          disabled={loadingLater}
-          className="self-center rounded-lg border border-zinc-300 px-4 py-2 text-sm font-medium hover:bg-zinc-50 disabled:opacity-50 dark:border-zinc-700 dark:hover:bg-zinc-900"
-        >
-          {loadingLater ? "Loading…" : "Later trains"}
-        </button>
-      )}
+      {moreDirection === "later" && moreErrorLine}
+      {moreDirection === "later" && moreButton}
     </section>
   );
 }

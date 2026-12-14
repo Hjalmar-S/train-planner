@@ -1,4 +1,5 @@
-// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&via=<stopId>…][&minChange=<minutes>][&cursor=<laterCursor>]
+// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&via=<stopId>…][&minChange=<minutes>][&arriveBy=1][&cursor=<laterCursor or earlierCursor>]
+// With arriveBy=1, `time` is the latest arrival at the destination instead of the earliest departure.
 // Returns train connections for one leg of a trip. Calls Transitous plan (cached, with a daily cap).
 import type { NextRequest } from "next/server";
 import { searchConnections } from "@/lib/transitous/plan";
@@ -25,6 +26,8 @@ export async function GET(request: NextRequest) {
   const via = params.getAll("via");
   // Shortest time to change trains, in minutes (0 = the timetable's own times).
   const minChange = Number(params.get("minChange") ?? "0");
+  // "Arrive by": `time` is the latest arrival instead of the earliest departure.
+  const arriveBy = params.get("arriveBy") === "1";
 
   if (!from || !to || from.length > MAX_ID_LENGTH || to.length > MAX_ID_LENGTH) {
     return badRequest("Choose both a start and a destination station.");
@@ -55,8 +58,11 @@ export async function GET(request: NextRequest) {
     return badRequest("Invalid page.");
   }
 
+  // Departing: round down (we may show a train leaving a few minutes early, which is harmless).
+  // Arriving: round up, and below we drop the trains that arrive after the time the user asked for.
   const step = ROUND_MINUTES * 60_000;
-  const rounded = new Date(Math.floor(time.getTime() / step) * step).toISOString();
+  const roundTo = arriveBy ? Math.ceil : Math.floor;
+  const rounded = new Date(roundTo(time.getTime() / step) * step).toISOString();
 
   if (planLimitReached()) {
     return Response.json(
@@ -66,8 +72,11 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const page = await searchConnections(from, to, rounded, via, minChange, cursor);
-    return Response.json(page, {
+    const page = await searchConnections(from, to, rounded, via, minChange, cursor, arriveBy);
+    const answer = arriveBy
+      ? { ...page, connections: page.connections.filter((c) => Date.parse(c.arrival.time) <= time.getTime()) }
+      : page;
+    return Response.json(answer, {
       // Let the browser and Vercel's CDN reuse the answer for a while too.
       headers: { "Cache-Control": "public, max-age=300, s-maxage=900" },
     });

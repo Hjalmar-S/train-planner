@@ -56,6 +56,7 @@ Endpoints vi använder:
 - Lista med etapper: start → stopp 1 → stopp 2 → … → mål. Gå att lägga till, ta bort och dra om.
 - Varje etapp har eget datum/tid (och valfritt antal nätter i staden innan nästa etapp).
 - Varje etapp = ett eget `plan`-anrop. Använd `via` bara för korta mellanstopp samma dag.
+- Tiden kan betyda "Depart after" (avgång från start, standard) eller "Arrive by" (framme vid målet senast, i målets lokala tid). "Arrive by" skickar `arriveBy=true` till `plan`, gäller bara resor utan övernattningar och bläddrar med "Earlier trains". Sparas i URL:en (`arrive=1`).
 
 ### 3. Utsläppsbesparing mot flyg
 - Tågsträcka: mät längs delsträckornas polylinjer (eller summera avstånd mellan stopp).

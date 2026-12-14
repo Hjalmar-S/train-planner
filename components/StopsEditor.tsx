@@ -1,7 +1,7 @@
 "use client";
 
 // The list of stops in a trip: start → stops on the way → destination.
-// The start has a departure date and time. A stop on the way is passed through by default;
+// The start has a date and a time, which is either when to leave or the latest arrival ("Arrive by"). A stop on the way is passed through by default;
 // tick "Stay here" to stay some nights and choose when to leave again.
 // Stops can be added, removed and moved up or down.
 
@@ -25,11 +25,13 @@ const fieldLabel = "mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-
 
 interface Props {
   stops: StopEntry[];
-  /** Departure from the start. */
+  /** Departure from the start, or (with arriveBy) the latest arrival at the destination. */
   date: string;
   time: string;
+  arriveBy: boolean;
   onDateChange: (date: string) => void;
   onTimeChange: (time: string) => void;
+  onArriveByChange: (arriveBy: boolean) => void;
   onStationChange: (index: number, station: Station | null) => void;
   onStayChange: (index: number, stay: Stay | null) => void;
   onAddStop: () => void;
@@ -89,8 +91,10 @@ export default function StopsEditor({
   stops,
   date,
   time,
+  arriveBy,
   onDateChange,
   onTimeChange,
+  onArriveByChange,
   onStationChange,
   onStayChange,
   onAddStop,
@@ -162,7 +166,7 @@ export default function StopsEditor({
               </div>
 
               {isFirst && (
-                <div className="flex gap-3">
+                <div className="flex flex-wrap gap-3">
                   <label className="block w-40">
                     <span className={fieldLabel}>Date</span>
                     <input
@@ -173,7 +177,23 @@ export default function StopsEditor({
                       className={inputClass}
                     />
                   </label>
-                  <TimeInput label="Depart after" value={time} onChange={onTimeChange} />
+                  <label className="block w-36">
+                    <span className={fieldLabel}>When</span>
+                    <select
+                      value={arriveBy ? "arrive" : "depart"}
+                      onChange={(e) => onArriveByChange(e.target.value === "arrive")}
+                      className={inputClass}
+                    >
+                      <option value="depart">Depart after</option>
+                      <option value="arrive">Arrive by</option>
+                    </select>
+                  </label>
+                  <TimeInput label="Time" value={time} onChange={onTimeChange} />
+                  {arriveBy && (
+                    <p className="w-full text-xs text-zinc-500">
+                      The latest arrival at your destination, in its local time.
+                    </p>
+                  )}
                 </div>
               )}
 

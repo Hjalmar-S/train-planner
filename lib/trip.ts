@@ -45,6 +45,8 @@ export interface Trip {
   /** Departure from the start: "YYYY-MM-DD" (empty = tomorrow) and "HH:MM". */
   date: string;
   time: string;
+  /** true = `date` and `time` are the latest arrival at the destination instead of the departure. Only for trips without stays. */
+  arriveBy: boolean;
   /** Shortest time to change trains, in minutes (0 = the timetable's own times). */
   minChange: number;
   /** Show night trains, leave them out, or show only them. */
@@ -87,7 +89,7 @@ export function addDays(date: string, days: number): string {
 }
 
 // ---------- the trip in the URL ----------
-// ?date=2027-01-20&time=08:00&stop=<station>&stay=&stop=<station>&stay=2@10:00&…[&change=20][&night=exclude][&wait=Hamburg Hbf|30…]
+// ?date=2027-01-20&time=08:00[&arrive=1]&stop=<station>&stay=&stop=<station>&stay=2@10:00&…[&change=20][&night=exclude][&wait=Hamburg Hbf|30…]
 // A station is written as id|name|lat|lon|tz|countryCode|area (the browser escapes special characters).
 // Each stop has a "stay": empty to pass through, or "<nights>@<time>".
 
@@ -149,6 +151,7 @@ export function tripToSearchParams(trip: Trip): URLSearchParams {
   const params = new URLSearchParams();
   if (trip.date) params.set("date", trip.date);
   params.set("time", trip.time);
+  if (trip.arriveBy) params.set("arrive", "1");
   // The filters are only written when they differ from the default, to keep the address short.
   if (trip.minChange > 0) params.set("change", String(trip.minChange));
   if (trip.night !== "include") params.set("night", trip.night);
@@ -186,6 +189,7 @@ export function tripFromSearchParams(params: URLSearchParams): Trip | null {
     // A missing date becomes tomorrow.
     date: DATE_PATTERN.test(date) ? date : "",
     time: TIME_PATTERN.test(time) ? time : DEFAULT_TIME,
+    arriveBy: params.get("arrive") === "1",
     minChange: isValidMinChange(minChange) ? minChange : 0,
     night: NIGHT_FILTERS.includes(night) ? night : "include",
     stationChanges,

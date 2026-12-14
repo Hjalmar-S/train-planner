@@ -91,7 +91,8 @@ function toRide(leg: PlanLeg): Ride {
 }
 
 /**
- * Search train connections from one station to another, departing at or after `time`.
+ * Search train connections from one station to another, departing at or after `time`
+ * (or, with `arriveBy`, arriving at or before `time`).
  * `time` must be ISO 8601 in UTC, already rounded (it is part of the cache key).
  * `via` (optional, at most 2) are stations the train journey must pass through, in order.
  * `minChangeMinutes` is the shortest time allowed for each change of trains (0 = Transitous' own times per station).
@@ -107,6 +108,7 @@ export async function searchConnections(
   via: string[] = [],
   minChangeMinutes = 0,
   cursor?: string,
+  arriveBy = false,
 ): Promise<ConnectionsPage> {
   "use cache";
   cacheLife({ stale: 300, revalidate: 900, expire: 3600 });
@@ -117,6 +119,8 @@ export async function searchConnections(
     toPlace: toStopId,
     time,
     numItineraries: String(CONNECTIONS_PER_PAGE),
+    // "Arrive by": `time` is the latest arrival instead of the earliest departure.
+    ...(arriveBy ? { arriveBy: "true" } : {}),
     // Stops on the way, comma-separated. No minimum stay: staying on the same train is fine.
     ...(via.length > 0 ? { via: via.join(",") } : {}),
     // Shortest time for each change of trains, in minutes.
@@ -143,5 +147,9 @@ export async function searchConnections(
       legs,
     };
   });
-  return { connections, laterCursor: plan.nextPageCursor || undefined };
+  return {
+    connections,
+    laterCursor: plan.nextPageCursor || undefined,
+    earlierCursor: plan.previousPageCursor || undefined,
+  };
 }

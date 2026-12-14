@@ -185,4 +185,6 @@ export interface ConnectionsPage {
   connections: Connection[];
   /** Pass back as `cursor` to get the next, later connections. */
   laterCursor?: string;
+  /** Pass back as `cursor` to get earlier connections (used with "arrive by"). */
+  earlierCursor?: string;
 }
