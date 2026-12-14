@@ -1,13 +1,14 @@
 // List of suggested connections for one leg. Click a connection to see each train and show it on the map.
 // Click it again (or press Escape, or "Hide details") to fold the details away.
 // Night trains get a label. The night-train setting and the user's own change times at stations can hide
-// some connections. At each change, "Need more time here?" adds an own change time for that station.
+// some connections, and the list can be sorted by departure, travel time or changes. At each change, "Need more time here?" adds an own change time for that station.
 
 import type { Connection, ConnectionLeg, ConnectionStop } from "@/lib/transitous/types";
 import { legColor } from "@/lib/legColors";
 import { daysLater, formatDate, formatDuration, formatTime } from "@/lib/time";
 import { hasNightTrain, type NightFilter } from "@/lib/nightTrain";
 import type { StationChangeTimes } from "@/lib/stationChangeTimes";
+import { compareConnections, SORT_LABELS, type SortOrder } from "@/lib/sortConnections";
 import Timeline from "./Timeline";
 
 function Time({ stop, relativeTo }: { stop: ConnectionStop; relativeTo?: ConnectionStop }) {
@@ -187,6 +188,8 @@ interface Props {
   nightFilter: NightFilter;
   stationChanges: StationChangeTimes;
   onAddStationChange: (station: string) => void;
+  sortOrder: SortOrder;
+  onSortOrderChange: (order: SortOrder) => void;
   /** Fetches later connections. Missing when there are no more to fetch. */
   onLoadLater?: () => void;
   loadingLater?: boolean;
@@ -203,6 +206,8 @@ export default function ConnectionList({
   nightFilter,
   stationChanges,
   onAddStationChange,
+  sortOrder,
+  onSortOrderChange,
   onLoadLater,
   loadingLater,
   laterError,
@@ -216,19 +221,39 @@ export default function ConnectionList({
   }
   const first = connections[0].departure;
   // Keep each connection's position in the full list, so choosing one still works when some are hidden.
-  const shown = connections.map((connection, index) => ({ connection, index })).filter((c) => isShown(c.connection));
+  const shown = connections
+    .map((connection, index) => ({ connection, index }))
+    .filter((c) => isShown(c.connection))
+    .sort((a, b) => compareConnections(sortOrder, a.connection, b.connection));
   const hidden = connections.length - shown.length;
   return (
     <section className="flex flex-col gap-2">
-      <h2 className="text-sm text-zinc-600 dark:text-zinc-400">
-        {shown.length} connections · {formatDate(first.time, first.tz)}
-        {hidden > 0 && (
-          <span className="text-zinc-500">
-            {" "}
-            · {hidden} hidden by your settings
-          </span>
-        )}
-      </h2>
+      {/* The heading may wrap onto two lines, but the menu always stays on the same row to the right. */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="min-w-0 text-sm text-zinc-600 dark:text-zinc-400">
+          {shown.length} connections · {formatDate(first.time, first.tz)}
+          {hidden > 0 && (
+            <span className="text-zinc-500">
+              {" "}
+              · {hidden} hidden by your settings
+            </span>
+          )}
+        </h2>
+        <label className="flex shrink-0 items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+          Sort by
+          <select
+            value={sortOrder}
+            onChange={(e) => onSortOrderChange(e.target.value as SortOrder)}
+            className="rounded-lg border border-zinc-300 bg-white px-2 py-1 text-sm text-zinc-900 dark:border-zinc-700 dark:bg-zinc-950 dark:text-zinc-100"
+          >
+            {(Object.keys(SORT_LABELS) as SortOrder[]).map((order) => (
+              <option key={order} value={order}>
+                {SORT_LABELS[order]}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
       {shown.length === 0 && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {nightFilter === "only"

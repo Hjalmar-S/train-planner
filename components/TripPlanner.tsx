@@ -12,6 +12,7 @@ import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Connection, ConnectionsPage, Station } from "@/lib/transitous/types";
 import { localDate, localToUtc, todayIn } from "@/lib/time";
 import { passesNightFilter, type NightFilter } from "@/lib/nightTrain";
+import type { SortOrder } from "@/lib/sortConnections";
 import {
   DEFAULT_STATION_CHANGE,
   MAX_STATION_CHANGE_TIMES,
@@ -111,6 +112,8 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   const [minChange, setMinChange] = useState(initialTrip?.minChange ?? 0);
   const [night, setNight] = useState<NightFilter>(initialTrip?.night ?? "include");
   const [stationChanges, setStationChanges] = useState<StationChangeTimes>(initialTrip?.stationChanges ?? {});
+  // How the list of connections is ordered. Kept here so it stays the same when switching between parts.
+  const [sortOrder, setSortOrder] = useState<SortOrder>("departure");
   // The filters that work on connections we already have (no new search needed).
   const isShown = (c: Connection) => passesNightFilter(c, night) && passesStationChangeTimes(c, stationChanges);
 
@@ -381,6 +384,8 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
             nightFilter={night}
             stationChanges={stationChanges}
             onAddStationChange={(station) => setStationChange(station, DEFAULT_STATION_CHANGE)}
+            sortOrder={sortOrder}
+            onSortOrderChange={setSortOrder}
             expanded={active.expanded}
             onSelect={(i) => selectConnection(activeLeg, i)}
             onCollapse={() => updateResult(activeLeg, { expanded: false })}
