@@ -8,7 +8,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [x] **Fas 2 – En resa:** `/api/plan` för en etapp, lista med resförslag (avgång, ankomst, restid, byten).
 - [x] **Fas 3 – Karta och tidslinje:** rita delsträckorna på en Leaflet-karta, visa byten i en tidslinje. Samma station från två tidtabellskällor (t.ex. Köpenhamn H/København H) visas som en station.
 - [x] **Fas 4 – Flera stopp:** etapper med eget datum och antal nätter. Resan sparas i URL:en så att den kan delas och laddas om. Stopp på vägen passeras som standard (en sökning "via" stoppet, högst 2 per sökning). Väljer man att stanna delas resan där och nästa del söks från ankomstdagen + antal nätter. Stopp flyttas med pilknappar i stället för att dras, så det fungerar även på telefon.
-- [ ] **Fas 5 – Filter:** minsta bytestid och nattåg av/på.
+- [x] **Fas 5 – Filter:** minsta bytestid (valfritt antal minuter 0–180, skickas till Transitous, plus egen tid per station som filtreras i webbläsaren) och nattåg: ta med / ta bort / bara nattåg (filtreras i webbläsaren utan nytt anrop). Nattåg märks "saves a hotel night".
 - [ ] **Fas 6 – CO2:** jämförelse mot flyg (kräver vald källa för utsläppsfaktorer).
 - [ ] **Fas 7 – Spara resor:** Supabase, konto eller delbar länk. Kort integritetstext, Supabase-projekt i EU-region, inga spårningscookies.
 

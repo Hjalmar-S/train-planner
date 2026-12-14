@@ -11,6 +11,13 @@ import dynamic from "next/dynamic";
 import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Connection, ConnectionsPage, Station } from "@/lib/transitous/types";
 import { localDate, localToUtc, todayIn } from "@/lib/time";
+import { passesNightFilter, type NightFilter } from "@/lib/nightTrain";
+import {
+  DEFAULT_STATION_CHANGE,
+  MAX_STATION_CHANGE_TIMES,
+  passesStationChangeTimes,
+  type StationChangeTimes,
+} from "@/lib/stationChangeTimes";
 import {
   addDays,
   DEFAULT_TIME,
@@ -24,6 +31,8 @@ import {
 import StopsEditor, { type StopEntry } from "./StopsEditor";
 import LegTabs from "./LegTabs";
 import ConnectionList from "./ConnectionList";
+import SearchFilters from "./SearchFilters";
+import StationChangeTimesEditor from "./StationChangeTimesEditor";
 
 // Leaflet reads `window` when it is imported, so the map is only loaded in the browser.
 const RouteMap = dynamic(() => import("./RouteMap"), {
@@ -40,7 +49,7 @@ export interface LegResult {
   status: "waiting" | "loading" | "done" | "error";
   errorMessage?: string;
   connections: Connection[];
-  /** The connection shown on the map and chosen for the trip. */
+  /** The connection shown on the map and chosen for the trip (position in `connections`). */
   selectedIndex: number;
   /** Whether the chosen connection's details are open in the list. */
   expanded: boolean;
@@ -52,6 +61,16 @@ export interface LegResult {
 }
 
 /** Ask our own /api/plan. Throws an Error with a readable message if it fails. */
+/**
+ * The connection to show as chosen: the selected one, or (if the filters hide it)
+ * the first one that is shown. -1 if none is shown.
+ */
+function shownIndex(result: LegResult, isShown: (c: Connection) => boolean): number {
+  const selected = result.connections[result.selectedIndex];
+  if (selected && isShown(selected)) return result.selectedIndex;
+  return result.connections.findIndex(isShown);
+}
+
 async function fetchConnections(params: URLSearchParams): Promise<ConnectionsPage> {
   const res = await fetch(`/api/plan?${params}`);
   const data = await res.json();
@@ -78,6 +97,20 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   // Default date: tomorrow. "Tomorrow" is read in the browser, not when the page is built on the server.
   const tomorrow = useSyncExternalStore(noSubscription, () => todayIn(undefined, 1), () => "");
   const date = chosenDate || tomorrow;
+  const [minChange, setMinChange] = useState(initialTrip?.minChange ?? 0);
+  const [night, setNight] = useState<NightFilter>(initialTrip?.night ?? "include");
+  const [stationChanges, setStationChanges] = useState<StationChangeTimes>(initialTrip?.stationChanges ?? {});
+  // The filters that work on connections we already have (no new search needed).
+  const isShown = (c: Connection) => passesNightFilter(c, night) && passesStationChangeTimes(c, stationChanges);
+
+  function setStationChange(station: string, minutes: number | null) {
+    setStationChanges((current) => {
+      const next = { ...current };
+      if (minutes === null) delete next[station];
+      else if (station in next || Object.keys(next).length < MAX_STATION_CHANGE_TIMES) next[station] = minutes;
+      return next;
+    });
+  }
 
   const [results, setResults] = useState<LegResult[]>([]);
   const [activeLeg, setActiveLeg] = useState(0);
@@ -85,7 +118,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
 
   // Keep the trip in the URL (without reloading the page), so it can be shared or bookmarked.
   const anyStation = stops.some((s) => s.station !== null);
-  const urlQuery = tripToSearchParams({ stops, date, time }).toString();
+  const urlQuery = tripToSearchParams({ stops, date, time, minChange, night, stationChanges }).toString();
   useEffect(() => {
     if (!tomorrow) return; // the date is not known yet
     // An empty trip gets a clean address without "?…".
@@ -160,6 +193,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
       const departure = localToUtc(legDate, legTime, from.tz);
       const params = new URLSearchParams({ from: from.id, to: to.id, time: departure.toISOString() });
       for (const station of via) params.append("via", station.id);
+      if (minChange > 0) params.set("minChange", String(minChange));
 
       updateResult(i, { status: "loading", search: params });
       let page: ConnectionsPage;
@@ -171,7 +205,8 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
       }
       updateResult(i, { status: "done", connections: page.connections, laterCursor: page.laterCursor });
 
-      const first = page.connections[0];
+      // The next part starts after the first train that the filters show.
+      const first = page.connections.find(isShown);
       const stay = stops[segments[i].to].stay;
       if (!first || !stay) return; // no train found, or this was the last part
       legDate = addDays(localDate(first.arrival.time, first.arrival.tz), stay.nights);
@@ -207,15 +242,18 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   /** Clicking the open connection closes it; clicking another one chooses and opens that one instead. */
   function selectConnection(legIndex: number, index: number) {
     const result = results[legIndex];
-    if (index === result.selectedIndex) {
-      updateResult(legIndex, { expanded: !result.expanded });
+    if (index === shownIndex(result, isShown)) {
+      updateResult(legIndex, { selectedIndex: index, expanded: !result.expanded });
     } else {
       updateResult(legIndex, { selectedIndex: index, expanded: true });
     }
   }
 
   const active = results[activeLeg];
-  const chosen = results.map((r) => (r.status === "done" ? r.connections[r.selectedIndex] : undefined));
+  const chosen = results.map((r) => (r.status === "done" ? r.connections[shownIndex(r, isShown)] : undefined));
+  // The change time is part of the search, so changing it needs a new search.
+  const searchedMinChange = Number(results[0]?.search?.get("minChange") ?? 0);
+  const changeTimeOutdated = results.length > 0 && !searching && searchedMinChange !== minChange;
   const stations = stops.flatMap((s) => (s.station ? [s.station] : []));
 
   return (
@@ -238,6 +276,11 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
           onRemoveStop={removeStop}
           onMoveStop={moveStop}
         />
+        <SearchFilters minChange={minChange} night={night} onMinChangeChange={setMinChange} onNightChange={setNight} />
+        <StationChangeTimesEditor rules={stationChanges} onChange={setStationChange} />
+        {changeTimeOutdated && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">Search again to use the new change time.</p>
+        )}
         {sameTwice && (
           <p className="text-sm text-amber-700 dark:text-amber-400">Two stops in a row are the same station.</p>
         )}
@@ -281,7 +324,11 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
           <ConnectionList
             key={activeLeg}
             connections={active.connections}
-            selectedIndex={active.selectedIndex}
+            selectedIndex={shownIndex(active, isShown)}
+            isShown={isShown}
+            nightFilter={night}
+            stationChanges={stationChanges}
+            onAddStationChange={(station) => setStationChange(station, DEFAULT_STATION_CHANGE)}
             expanded={active.expanded}
             onSelect={(i) => selectConnection(activeLeg, i)}
             onCollapse={() => updateResult(activeLeg, { expanded: false })}

@@ -1,8 +1,8 @@
-// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&via=<stopId>…][&cursor=<laterCursor>]
+// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&via=<stopId>…][&minChange=<minutes>][&cursor=<laterCursor>]
 // Returns train connections for one leg of a trip. Calls Transitous plan (cached, with a daily cap).
 import type { NextRequest } from "next/server";
 import { searchConnections } from "@/lib/transitous/plan";
-import { MAX_VIA_STOPS } from "@/lib/trip";
+import { isValidMinChange, MAX_VIA_STOPS } from "@/lib/trip";
 import { planLimitReached } from "@/lib/transitous/planLimit";
 
 /** Times are rounded down to this many minutes, so similar searches share a cache entry. */
@@ -23,6 +23,8 @@ export async function GET(request: NextRequest) {
   const cursor = params.get("cursor") ?? undefined;
   // Stations to pass through on the way (at most 2, a Transitous limit).
   const via = params.getAll("via");
+  // Shortest time to change trains, in minutes (0 = the timetable's own times).
+  const minChange = Number(params.get("minChange") ?? "0");
 
   if (!from || !to || from.length > MAX_ID_LENGTH || to.length > MAX_ID_LENGTH) {
     return badRequest("Choose both a start and a destination station.");
@@ -45,6 +47,10 @@ export async function GET(request: NextRequest) {
     return badRequest("Two stops in a row are the same station.");
   }
 
+  if (!isValidMinChange(minChange)) {
+    return badRequest("Invalid minimum change time.");
+  }
+
   if (cursor && !CURSOR_PATTERN.test(cursor)) {
     return badRequest("Invalid page.");
   }
@@ -60,7 +66,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const page = await searchConnections(from, to, rounded, via, cursor);
+    const page = await searchConnections(from, to, rounded, via, minChange, cursor);
     return Response.json(page, {
       // Let the browser and Vercel's CDN reuse the answer for a while too.
       headers: { "Cache-Control": "public, max-age=300, s-maxage=900" },

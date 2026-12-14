@@ -1,5 +1,6 @@
 // Connections between two stations, on top of Transitous plan.
 import { cacheLife } from "next/cache";
+import { isNightLeg } from "@/lib/nightTrain";
 import { decodePolyline, distanceKm, thinOut } from "@/lib/polyline";
 import { transitousGet } from "./client";
 import { countPlanCall } from "./planLimit";
@@ -39,6 +40,9 @@ function toPath(leg: PlanLeg) {
   return thinOut([[leg.from.lat, leg.from.lon], [leg.to.lat, leg.to.lon]], PATH_POINT_SPACING_KM);
 }
 
+/** A train ride before we have decided whether it is a night train. */
+type Ride = Omit<ConnectionLeg, "night">;
+
 function sameStation(a: ConnectionStop, b: ConnectionStop): boolean {
   return distanceKm([a.lat, a.lon], [b.lat, b.lon]) < SAME_STATION_KM;
 }
@@ -48,8 +52,8 @@ function sameStation(a: ConnectionStop, b: ConnectionStop): boolean {
  * - A change at "the same" station gets one name, so it doesn't look like a walk between two stations.
  * - If the same train simply continues (same name, no waiting), the two rides become one.
  */
-function tidyLegs(legs: ConnectionLeg[]): ConnectionLeg[] {
-  const result: ConnectionLeg[] = [];
+function tidyLegs(legs: Ride[]): Ride[] {
+  const result: Ride[] = [];
   for (const leg of legs) {
     const previous = result[result.length - 1];
     if (!previous || !sameStation(previous.to, leg.from)) {
@@ -68,7 +72,7 @@ function tidyLegs(legs: ConnectionLeg[]): ConnectionLeg[] {
   return result;
 }
 
-function toLeg(leg: PlanLeg): ConnectionLeg {
+function toRide(leg: PlanLeg): Ride {
   const name =
     leg.displayName || leg.routeShortName || leg.tripShortName || leg.routeLongName || "Train";
   // Only show the long name (e.g. "X2000") if it says something the short name doesn't.
@@ -90,6 +94,7 @@ function toLeg(leg: PlanLeg): ConnectionLeg {
  * Search train connections from one station to another, departing at or after `time`.
  * `time` must be ISO 8601 in UTC, already rounded (it is part of the cache key).
  * `via` (optional, at most 2) are stations the train journey must pass through, in order.
+ * `minChangeMinutes` is the shortest time allowed for each change of trains (0 = Transitous' own times per station).
  * `cursor` (optional) comes from an earlier answer and gives the next, later connections.
  *
  * Answers are cached for about 15 minutes. Only a cache miss calls Transitous,
@@ -100,6 +105,7 @@ export async function searchConnections(
   toStopId: string,
   time: string,
   via: string[] = [],
+  minChangeMinutes = 0,
   cursor?: string,
 ): Promise<ConnectionsPage> {
   "use cache";
@@ -113,6 +119,8 @@ export async function searchConnections(
     numItineraries: String(CONNECTIONS_PER_PAGE),
     // Stops on the way, comma-separated. No minimum stay: staying on the same train is fine.
     ...(via.length > 0 ? { via: via.join(",") } : {}),
+    // Shortest time for each change of trains, in minutes.
+    ...(minChangeMinutes > 0 ? { minTransferTime: String(minChangeMinutes) } : {}),
     // With a cursor, Transitous wants the original search unchanged plus the cursor.
     ...(cursor ? { pageCursor: cursor } : {}),
     // Trains only (RAIL covers high-speed, long-distance, night, regional and suburban trains).
@@ -126,7 +134,7 @@ export async function searchConnections(
     const rides = itinerary.legs.filter((leg) => leg.mode !== "WALK");
     const first = itinerary.legs[0];
     const last = itinerary.legs[itinerary.legs.length - 1];
-    const legs = tidyLegs(rides.map(toLeg));
+    const legs = tidyLegs(rides.map(toRide)).map((ride) => ({ ...ride, night: isNightLeg(ride) }));
     return {
       departure: toStop(rides[0]?.from ?? first.from, itinerary.startTime),
       arrival: toStop(rides[rides.length - 1]?.to ?? last.to, itinerary.endTime),

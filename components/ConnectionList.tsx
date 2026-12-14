@@ -1,9 +1,13 @@
 // List of suggested connections for one leg. Click a connection to see each train and show it on the map.
 // Click it again (or press Escape, or "Hide details") to fold the details away.
+// Night trains get a label. The night-train setting and the user's own change times at stations can hide
+// some connections. At each change, "Need more time here?" adds an own change time for that station.
 
 import type { Connection, ConnectionLeg, ConnectionStop } from "@/lib/transitous/types";
 import { legColor } from "@/lib/legColors";
 import { daysLater, formatDate, formatDuration, formatTime } from "@/lib/time";
+import { hasNightTrain, type NightFilter } from "@/lib/nightTrain";
+import type { StationChangeTimes } from "@/lib/stationChangeTimes";
 import Timeline from "./Timeline";
 
 function Time({ stop, relativeTo }: { stop: ConnectionStop; relativeTo?: ConnectionStop }) {
@@ -16,6 +20,14 @@ function Time({ stop, relativeTo }: { stop: ConnectionStop; relativeTo?: Connect
           +{extraDays}
         </sup>
       )}
+    </span>
+  );
+}
+
+function NightBadge({ long }: { long?: boolean }) {
+  return (
+    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+      Night train{long && " · saves a hotel night"}
     </span>
   );
 }
@@ -37,6 +49,11 @@ function LegRow({ leg, start, color }: { leg: ConnectionLeg; start: ConnectionSt
           {leg.from.track && <span className="text-zinc-500"> · track {leg.from.track}</span>}
         </div>
         <div className="text-xs text-zinc-500">
+          {leg.night && (
+            <span className="mr-1">
+              <NightBadge />
+            </span>
+          )}
           <span className="font-medium text-zinc-700 dark:text-zinc-300">{leg.name}</span>
           {leg.longName && ` ${leg.longName}`}
           {leg.headsign && ` towards ${leg.headsign}`}
@@ -66,9 +83,19 @@ interface CardProps {
   expanded: boolean;
   onSelect: () => void;
   onCollapse: () => void;
+  stationChanges: StationChangeTimes;
+  onAddStationChange: (station: string) => void;
 }
 
-function ConnectionCard({ connection, selected, expanded, onSelect, onCollapse }: CardProps) {
+function ConnectionCard({
+  connection,
+  selected,
+  expanded,
+  onSelect,
+  onCollapse,
+  stationChanges,
+  onAddStationChange,
+}: CardProps) {
   const { departure, arrival, legs } = connection;
   return (
     <div
@@ -99,6 +126,11 @@ function ConnectionCard({ connection, selected, expanded, onSelect, onCollapse }
             {legs.map((leg) => leg.name).join(" → ")}
           </span>
         </span>
+        {hasNightTrain(connection) && (
+          <span>
+            <NightBadge long />
+          </span>
+        )}
         <Timeline connection={connection} />
         <ChangesLine legs={legs} />
       </button>
@@ -111,6 +143,17 @@ function ConnectionCard({ connection, selected, expanded, onSelect, onCollapse }
                   <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
                     Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
                     {leg.from.name !== legs[i - 1].to.name && ` · go to ${leg.from.name}`}
+                    {stationChanges[leg.from.name] === undefined ? (
+                      <button
+                        type="button"
+                        onClick={() => onAddStationChange(leg.from.name)}
+                        className="ml-2 text-zinc-600 underline hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      >
+                        Need more time here?
+                      </button>
+                    ) : (
+                      <span className="ml-2 text-zinc-500">(your minimum here: {stationChanges[leg.from.name]} min)</span>
+                    )}
                   </p>
                 )}
                 <LegRow leg={leg} start={departure} color={legColor(i)} />
@@ -139,6 +182,11 @@ interface Props {
   /** Called with the clicked connection. Clicking the open one again closes it. */
   onSelect: (index: number) => void;
   onCollapse: () => void;
+  /** Whether a connection passes the filters. Hidden ones are not listed. */
+  isShown: (connection: Connection) => boolean;
+  nightFilter: NightFilter;
+  stationChanges: StationChangeTimes;
+  onAddStationChange: (station: string) => void;
   /** Fetches later connections. Missing when there are no more to fetch. */
   onLoadLater?: () => void;
   loadingLater?: boolean;
@@ -151,6 +199,10 @@ export default function ConnectionList({
   expanded,
   onSelect,
   onCollapse,
+  isShown,
+  nightFilter,
+  stationChanges,
+  onAddStationChange,
   onLoadLater,
   loadingLater,
   laterError,
@@ -163,19 +215,37 @@ export default function ConnectionList({
     );
   }
   const first = connections[0].departure;
+  // Keep each connection's position in the full list, so choosing one still works when some are hidden.
+  const shown = connections.map((connection, index) => ({ connection, index })).filter((c) => isShown(c.connection));
+  const hidden = connections.length - shown.length;
   return (
     <section className="flex flex-col gap-2">
       <h2 className="text-sm text-zinc-600 dark:text-zinc-400">
-        {connections.length} connections · {formatDate(first.time, first.tz)}
+        {shown.length} connections · {formatDate(first.time, first.tz)}
+        {hidden > 0 && (
+          <span className="text-zinc-500">
+            {" "}
+            · {hidden} hidden by your settings
+          </span>
+        )}
       </h2>
-      {connections.map((connection, i) => (
+      {shown.length === 0 && (
+        <p className="text-sm text-zinc-600 dark:text-zinc-400">
+          {nightFilter === "only"
+            ? "None of these connections fits your settings. Try “Later trains”, or search from the evening (e.g. 18:00) to find night trains."
+            : "None of these connections fits your settings. Try “Later trains”, or change the settings above."}
+        </p>
+      )}
+      {shown.map(({ connection, index }) => (
         <ConnectionCard
-          key={i}
+          key={index}
           connection={connection}
-          selected={i === selectedIndex}
-          expanded={expanded && i === selectedIndex}
-          onSelect={() => onSelect(i)}
+          selected={index === selectedIndex}
+          expanded={expanded && index === selectedIndex}
+          onSelect={() => onSelect(index)}
           onCollapse={onCollapse}
+          stationChanges={stationChanges}
+          onAddStationChange={onAddStationChange}
         />
       ))}
       {laterError && (

@@ -92,3 +92,15 @@ export function todayIn(tz?: string, addDays = 0): string {
 export function localDate(iso: string, tz?: string): string {
   return new Intl.DateTimeFormat("en-CA", { timeZone: validTz(tz) }).format(new Date(iso));
 }
+
+/** Minutes since local midnight at a station, e.g. 19:30 -> 1170. */
+export function localMinutes(iso: string, tz?: string): number {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: validTz(tz),
+    hourCycle: "h23",
+    hour: "numeric",
+    minute: "numeric",
+  }).formatToParts(new Date(iso));
+  const get = (type: string) => Number(parts.find((p) => p.type === type)?.value);
+  return get("hour") * 60 + get("minute");
+}
