@@ -7,6 +7,7 @@
 
 import type { Station } from "@/lib/transitous/types";
 import { NIGHT_FILTERS, type NightFilter } from "@/lib/nightTrain";
+import { MAX_STATION_CHANGE_TIMES, type StationChangeTimes } from "@/lib/stationChangeTimes";
 
 /** Most stops in one trip (start and destination included). */
 export const MAX_STOPS = 8;
@@ -48,6 +49,8 @@ export interface Trip {
   minChange: number;
   /** Show night trains, leave them out, or show only them. */
   night: NightFilter;
+  /** The user's own shortest change time at certain stations. */
+  stationChanges: StationChangeTimes;
 }
 
 /** One part of the trip that is searched at once: from a stop, via some stops, to a stop. */
@@ -84,7 +87,7 @@ export function addDays(date: string, days: number): string {
 }
 
 // ---------- the trip in the URL ----------
-// ?date=2027-01-20&time=08:00&stop=<station>&stay=&stop=<station>&stay=2@10:00&…[&change=20][&night=exclude]
+// ?date=2027-01-20&time=08:00&stop=<station>&stay=&stop=<station>&stay=2@10:00&…[&change=20][&night=exclude][&wait=Hamburg Hbf|30…]
 // A station is written as id|name|lat|lon|tz|countryCode|area (the browser escapes special characters).
 // Each stop has a "stay": empty to pass through, or "<nights>@<time>".
 
@@ -149,6 +152,9 @@ export function tripToSearchParams(trip: Trip): URLSearchParams {
   // The filters are only written when they differ from the default, to keep the address short.
   if (trip.minChange > 0) params.set("change", String(trip.minChange));
   if (trip.night !== "include") params.set("night", trip.night);
+  for (const [station, minutes] of Object.entries(trip.stationChanges)) {
+    params.append("wait", `${station.replaceAll(SEP, "/")}${SEP}${minutes}`);
+  }
   trip.stops.forEach((stop, i) => {
     params.append("stop", stop.station ? stationToText(stop.station) : "");
     const onTheWay = i > 0 && i < trip.stops.length - 1;
@@ -166,6 +172,12 @@ export function tripFromSearchParams(params: URLSearchParams): Trip | null {
   const time = params.get("time") ?? "";
   const minChange = Number(params.get("change"));
   const night = params.get("night") as NightFilter;
+  const stationChanges: StationChangeTimes = {};
+  for (const text of params.getAll("wait").slice(0, MAX_STATION_CHANGE_TIMES)) {
+    const [station, minutes] = text.split(SEP);
+    const value = Number(minutes);
+    if (station && station.length <= MAX_PART_LENGTH && isValidMinChange(value)) stationChanges[station] = value;
+  }
   return {
     stops: stopTexts.map((text, i) => ({
       station: text ? textToStation(text) : null,
@@ -176,5 +188,6 @@ export function tripFromSearchParams(params: URLSearchParams): Trip | null {
     time: TIME_PATTERN.test(time) ? time : DEFAULT_TIME,
     minChange: isValidMinChange(minChange) ? minChange : 0,
     night: NIGHT_FILTERS.includes(night) ? night : "include",
+    stationChanges,
   };
 }

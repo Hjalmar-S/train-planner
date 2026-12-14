@@ -73,6 +73,7 @@ Endpoints vi använder:
 ### 5. Minsta bytestid
 - Fält där man skriver valfritt antal minuter (0–180).
 - Skickas med i `plan`-anropet som `minTransferTime` (minuter). 0 = tidtabellens egna bytestider. Sparas i URL:en (`change=20`). Ändrad bytestid kräver ny sökning.
+- Egen bytestid per station (Transitous kan bara ta en tid per sökning): vid ett byte i resultatet klickar man "Need more time here?" och väljer minuter för den stationen. Förbindelser med kortare byte där döljs direkt i webbläsaren, utan nytt anrop (`lib/stationChangeTimes.ts`). Sparas i URL:en (`wait=Hamburg Hbf|30`), högst 10 stationer.
 
 ### 6. Sparade resor
 - Spara etapper och valda förbindelser i Supabase, kopplat till konto (Supabase Auth). Delbar länk görs utan databas (resan kodad i URL:en, se fas 4). Supabase används för konton och sparade listor.

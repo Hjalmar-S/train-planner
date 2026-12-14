@@ -1,11 +1,13 @@
 // List of suggested connections for one leg. Click a connection to see each train and show it on the map.
 // Click it again (or press Escape, or "Hide details") to fold the details away.
-// Night trains get a label; the night-train setting can hide some connections.
+// Night trains get a label. The night-train setting and the user's own change times at stations can hide
+// some connections. At each change, "Need more time here?" adds an own change time for that station.
 
 import type { Connection, ConnectionLeg, ConnectionStop } from "@/lib/transitous/types";
 import { legColor } from "@/lib/legColors";
 import { daysLater, formatDate, formatDuration, formatTime } from "@/lib/time";
 import { hasNightTrain, type NightFilter } from "@/lib/nightTrain";
+import type { StationChangeTimes } from "@/lib/stationChangeTimes";
 import Timeline from "./Timeline";
 
 function Time({ stop, relativeTo }: { stop: ConnectionStop; relativeTo?: ConnectionStop }) {
@@ -81,9 +83,19 @@ interface CardProps {
   expanded: boolean;
   onSelect: () => void;
   onCollapse: () => void;
+  stationChanges: StationChangeTimes;
+  onAddStationChange: (station: string) => void;
 }
 
-function ConnectionCard({ connection, selected, expanded, onSelect, onCollapse }: CardProps) {
+function ConnectionCard({
+  connection,
+  selected,
+  expanded,
+  onSelect,
+  onCollapse,
+  stationChanges,
+  onAddStationChange,
+}: CardProps) {
   const { departure, arrival, legs } = connection;
   return (
     <div
@@ -131,6 +143,17 @@ function ConnectionCard({ connection, selected, expanded, onSelect, onCollapse }
                   <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
                     Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
                     {leg.from.name !== legs[i - 1].to.name && ` · go to ${leg.from.name}`}
+                    {stationChanges[leg.from.name] === undefined ? (
+                      <button
+                        type="button"
+                        onClick={() => onAddStationChange(leg.from.name)}
+                        className="ml-2 text-zinc-600 underline hover:text-zinc-900 dark:text-zinc-400 dark:hover:text-zinc-100"
+                      >
+                        Need more time here?
+                      </button>
+                    ) : (
+                      <span className="ml-2 text-zinc-500">(your minimum here: {stationChanges[leg.from.name]} min)</span>
+                    )}
                   </p>
                 )}
                 <LegRow leg={leg} start={departure} color={legColor(i)} />
@@ -159,9 +182,11 @@ interface Props {
   /** Called with the clicked connection. Clicking the open one again closes it. */
   onSelect: (index: number) => void;
   onCollapse: () => void;
-  /** Whether a connection passes the night-train setting. Hidden ones are not listed. */
+  /** Whether a connection passes the filters. Hidden ones are not listed. */
   isShown: (connection: Connection) => boolean;
   nightFilter: NightFilter;
+  stationChanges: StationChangeTimes;
+  onAddStationChange: (station: string) => void;
   /** Fetches later connections. Missing when there are no more to fetch. */
   onLoadLater?: () => void;
   loadingLater?: boolean;
@@ -176,6 +201,8 @@ export default function ConnectionList({
   onCollapse,
   isShown,
   nightFilter,
+  stationChanges,
+  onAddStationChange,
   onLoadLater,
   loadingLater,
   laterError,
@@ -198,15 +225,15 @@ export default function ConnectionList({
         {hidden > 0 && (
           <span className="text-zinc-500">
             {" "}
-            · {hidden} hidden by the night-train setting
+            · {hidden} hidden by your settings
           </span>
         )}
       </h2>
       {shown.length === 0 && (
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {nightFilter === "only"
-            ? "None of these connections has a night train. Try “Later trains”, or search from the evening (e.g. 18:00)."
-            : "All of these connections use a night train. Try “Later trains”, or change the night-train setting."}
+            ? "None of these connections fits your settings. Try “Later trains”, or search from the evening (e.g. 18:00) to find night trains."
+            : "None of these connections fits your settings. Try “Later trains”, or change the settings above."}
         </p>
       )}
       {shown.map(({ connection, index }) => (
@@ -217,6 +244,8 @@ export default function ConnectionList({
           expanded={expanded && index === selectedIndex}
           onSelect={() => onSelect(index)}
           onCollapse={onCollapse}
+          stationChanges={stationChanges}
+          onAddStationChange={onAddStationChange}
         />
       ))}
       {laterError && (
