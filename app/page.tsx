@@ -1,6 +1,20 @@
-import TripForm from "@/components/TripForm";
+import { Suspense } from "react";
+import TripPlanner from "@/components/TripPlanner";
+import { tripFromSearchParams } from "@/lib/trip";
 
-export default function Home() {
+type SearchParams = Promise<Record<string, string | string[] | undefined>>;
+
+/** Reads a shared trip from the URL (if there is one) and starts the planner with it. */
+async function PlannerFromUrl({ searchParams }: { searchParams: SearchParams }) {
+  const raw = await searchParams;
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(raw)) {
+    for (const v of Array.isArray(value) ? value : [value ?? ""]) params.append(key, v);
+  }
+  return <TripPlanner initialTrip={tripFromSearchParams(params)} />;
+}
+
+export default function Home({ searchParams }: { searchParams: SearchParams }) {
   return (
     <div className="flex min-h-full flex-1 flex-col">
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col gap-4 px-4 py-12">
@@ -8,7 +22,10 @@ export default function Home() {
         <p className="text-lg text-zinc-600 dark:text-zinc-400">
           Plan train journeys across Europe with multiple stops.
         </p>
-        <TripForm />
+        {/* The URL is only known when someone opens the page, so this part waits for it. */}
+        <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-zinc-100 dark:bg-zinc-900" />}>
+          <PlannerFromUrl searchParams={searchParams} />
+        </Suspense>
         <p className="text-xs text-zinc-500">
           Timetables may be incomplete. Always check with the operator before you book.
         </p>

@@ -1,7 +1,8 @@
 "use client";
 
-// Map with the train rides of one connection. Uses Leaflet with OpenStreetMap tiles.
-// Leaflet needs the browser's `window`, so this component is only loaded in the browser (see TripForm).
+// Map with the chosen connection for each leg of the trip. Uses Leaflet with OpenStreetMap tiles.
+// The leg being looked at is drawn in colour (one colour per train); the other legs are grey.
+// Leaflet needs the browser's `window`, so this component is only loaded in the browser (see TripPlanner).
 
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
@@ -12,6 +13,7 @@ import { legColor } from "@/lib/legColors";
 /** What the map shows before there is a connection: most of Europe. */
 const EUROPE_CENTER: LatLon = [50, 10];
 const EUROPE_ZOOM = 4;
+const OTHER_LEG_COLOR = "#a1a1aa";
 
 /** Zoom the map so the whole connection is visible, each time a new one is chosen. */
 function FitToRoute({ connection }: { connection?: Connection }) {
@@ -39,8 +41,32 @@ function StationDot({ stop, big }: { stop: ConnectionStop; big?: boolean }) {
   );
 }
 
-export default function RouteMap({ connection }: { connection?: Connection }) {
-  const legs = connection?.legs ?? [];
+/** The trains of one connection, in colour (active) or grey. */
+function ConnectionLines({ connection, active }: { connection: Connection; active: boolean }) {
+  return connection.legs.map((leg, i) => (
+    <Polyline
+      key={i}
+      positions={leg.path}
+      pathOptions={
+        active
+          ? { color: legColor(i), weight: 5, opacity: 0.85 }
+          : { color: OTHER_LEG_COLOR, weight: 4, opacity: 0.8 }
+      }
+    >
+      <Tooltip sticky>{leg.name}</Tooltip>
+    </Polyline>
+  ));
+}
+
+interface Props {
+  /** The chosen connection for each leg of the trip (undefined if there is none yet). */
+  connections: (Connection | undefined)[];
+  /** The leg to draw in colour and zoom to. */
+  activeIndex: number;
+}
+
+export default function RouteMap({ connections, activeIndex }: Props) {
+  const active = connections[activeIndex];
 
   return (
     <MapContainer center={EUROPE_CENTER} zoom={EUROPE_ZOOM} className="h-full w-full" scrollWheelZoom>
@@ -49,18 +75,22 @@ export default function RouteMap({ connection }: { connection?: Connection }) {
         url="https://tile.openstreetmap.org/{z}/{x}/{y}.png"
         maxZoom={19}
       />
-      {legs.map((leg, i) => (
-        <Polyline key={i} positions={leg.path} pathOptions={{ color: legColor(i), weight: 5, opacity: 0.85 }}>
-          <Tooltip sticky>{leg.name}</Tooltip>
-        </Polyline>
-      ))}
-      {legs.map((leg, i) => (
-        // One dot where each ride starts (the start station and each change) ...
-        <StationDot key={i} stop={leg.from} big={i === 0} />
-      ))}
-      {/* ... and one at the destination. */}
-      {legs.length > 0 && <StationDot stop={legs[legs.length - 1].to} big />}
-      <FitToRoute connection={connection} />
+      {/* Grey legs first, so the active one is drawn on top. */}
+      {connections.map(
+        (connection, i) => connection && i !== activeIndex && <ConnectionLines key={i} connection={connection} active={false} />,
+      )}
+      {active && <ConnectionLines connection={active} active />}
+      {/* A big dot at each stop of the trip (start and end of every leg) ... */}
+      {connections.map(
+        (connection, i) =>
+          connection && [
+            <StationDot key={`from-${i}`} stop={connection.departure} big />,
+            <StationDot key={`to-${i}`} stop={connection.arrival} big />,
+          ],
+      )}
+      {/* ... and a small one at each change within the active leg. */}
+      {active?.legs.slice(1).map((leg, i) => <StationDot key={`change-${i}`} stop={leg.from} />)}
+      <FitToRoute connection={active} />
     </MapContainer>
   );
 }
