@@ -13,6 +13,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [ ] **Fas 7 – Spara resor:** Supabase, konto eller delbar länk. Kort integritetstext, Supabase-projekt i EU-region, inga spårningscookies.
 
 ## Senare idéer
+- [x] **Rensa och senaste sökningar:** knappen "Clear" tömmer resan och resultaten (filtren står kvar). De 5 senaste sökta resorna sparas i webbläsarens localStorage (bara på den egna enheten) och visas när formuläret är tomt. Klick fyller i resan igen utan att söka; "Forget these" tömmer listan.
 - [ ] **Interrail-kalkyl:** lönar sig passet jämfört med styckbiljetter? (kräver en priskälla – Transitous har inga priser)
 - [ ] **Liveläge:** förseningar och inställda tåg från realtidsdata.
 - [ ] **Restidskarta:** vart når man på X timmar från en station? (tung användning – kräver egen MOTIS-server)

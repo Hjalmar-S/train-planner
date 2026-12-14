@@ -8,7 +8,7 @@
 // The stops and dates are kept in the page's URL, so the trip can be shared and reloaded.
 
 import dynamic from "next/dynamic";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import type { Connection, ConnectionsPage, Station } from "@/lib/transitous/types";
 import { localDate, localToUtc, todayIn } from "@/lib/time";
 import { passesNightFilter, type NightFilter } from "@/lib/nightTrain";
@@ -28,7 +28,18 @@ import {
   type Stay,
   type Trip,
 } from "@/lib/trip";
+import {
+  clearRecent,
+  getRecentRaw,
+  getRecentRawOnServer,
+  parseRecent,
+  recentToTrip,
+  saveRecent,
+  subscribeRecent,
+  type RecentSearch,
+} from "@/lib/recentSearches";
 import StopsEditor, { type StopEntry } from "./StopsEditor";
+import RecentSearches from "./RecentSearches";
 import LegTabs from "./LegTabs";
 import ConnectionList from "./ConnectionList";
 import SearchFilters from "./SearchFilters";
@@ -185,6 +196,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     }));
     setResults(planned);
     setActiveLeg(0);
+    saveRecent({ stops, date, time, minChange, night, stationChanges });
 
     let legDate = date;
     let legTime = time;
@@ -249,6 +261,35 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     }
   }
 
+  // ---------- clear and recent searches ----------
+
+  /** Empty the trip and its results. The filters stay, since they are more like settings. */
+  function clearTrip() {
+    setStops([newStop(), newStop()]);
+    setDate("");
+    setTime(DEFAULT_TIME);
+    setResults([]);
+    setActiveLeg(0);
+  }
+
+  // The recent searches live in the browser (localStorage), so they are read there and not on the server.
+  const recentRaw = useSyncExternalStore(subscribeRecent, getRecentRaw, getRecentRawOnServer);
+  const recent = useMemo(() => parseRecent(recentRaw), [recentRaw]);
+
+  /** Fill in the form with a recent trip. It is not searched until the user clicks "Search". */
+  function openRecent(item: RecentSearch) {
+    const trip = recentToTrip(item, todayIn());
+    if (!trip) return;
+    setStops(trip.stops.map((s) => newStop(s.station, s.stay)));
+    setDate(trip.date);
+    setTime(trip.time);
+    setMinChange(trip.minChange);
+    setNight(trip.night);
+    setStationChanges(trip.stationChanges);
+    setResults([]);
+    setActiveLeg(0);
+  }
+
   const active = results[activeLeg];
   const chosen = results.map((r) => (r.status === "done" ? r.connections[shownIndex(r, isShown)] : undefined));
   // The change time is part of the search, so changing it needs a new search.
@@ -292,9 +333,17 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
         <div className="flex flex-wrap items-center gap-3">
           <p className="text-xs text-zinc-500">Times are local time at each station.</p>
           <button
+            type="button"
+            onClick={clearTrip}
+            disabled={searching || (!anyStation && results.length === 0)}
+            className="rounded-lg border border-zinc-300 px-4 py-2 text-base hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-900 sm:ml-auto"
+          >
+            Clear
+          </button>
+          <button
             type="submit"
             disabled={!canSearch}
-            className="rounded-lg bg-zinc-900 px-5 py-2 text-base font-medium text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300 sm:ml-auto"
+            className="rounded-lg bg-zinc-900 px-5 py-2 text-base font-medium text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
           >
             {searching ? "Searching…" : "Search"}
           </button>
@@ -306,6 +355,9 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
       </div>
 
       <div className="flex flex-col gap-4 lg:col-start-1">
+        {!anyStation && results.length === 0 && (
+          <RecentSearches searches={recent} onOpen={openRecent} onClearAll={clearRecent} />
+        )}
         {results.length > 1 && (
           <LegTabs results={results} chosen={chosen} activeIndex={activeLeg} onChoose={setActiveLeg} />
         )}
