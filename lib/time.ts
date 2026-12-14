@@ -87,3 +87,8 @@ export function todayIn(tz?: string, addDays = 0): string {
   date.setUTCDate(date.getUTCDate() + addDays);
   return date.toISOString().slice(0, 10);
 }
+
+/** The local calendar date ("YYYY-MM-DD") of a time at a station. */
+export function localDate(iso: string, tz?: string): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: validTz(tz) }).format(new Date(iso));
+}

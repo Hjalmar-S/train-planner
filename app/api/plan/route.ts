@@ -1,7 +1,8 @@
-// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&cursor=<laterCursor>]
+// GET /api/plan?from=<stopId>&to=<stopId>&time=<ISO 8601 UTC>[&via=<stopId>…][&cursor=<laterCursor>]
 // Returns train connections for one leg of a trip. Calls Transitous plan (cached, with a daily cap).
 import type { NextRequest } from "next/server";
 import { searchConnections } from "@/lib/transitous/plan";
+import { MAX_VIA_STOPS } from "@/lib/trip";
 import { planLimitReached } from "@/lib/transitous/planLimit";
 
 /** Times are rounded down to this many minutes, so similar searches share a cache entry. */
@@ -20,6 +21,8 @@ export async function GET(request: NextRequest) {
   const to = params.get("to") ?? "";
   const time = new Date(params.get("time") ?? "");
   const cursor = params.get("cursor") ?? undefined;
+  // Stations to pass through on the way (at most 2, a Transitous limit).
+  const via = params.getAll("via");
 
   if (!from || !to || from.length > MAX_ID_LENGTH || to.length > MAX_ID_LENGTH) {
     return badRequest("Choose both a start and a destination station.");
@@ -29,6 +32,17 @@ export async function GET(request: NextRequest) {
   }
   if (Number.isNaN(time.getTime())) {
     return badRequest("Choose a valid date and time.");
+  }
+
+  if (via.length > MAX_VIA_STOPS) {
+    return badRequest(`At most ${MAX_VIA_STOPS} stops to pass through in one search.`);
+  }
+  if (via.some((id) => !id || id.length > MAX_ID_LENGTH || id.includes(","))) {
+    return badRequest("Invalid stop on the way.");
+  }
+  const allStops = [from, ...via, to];
+  if (allStops.some((id, i) => i > 0 && id === allStops[i - 1])) {
+    return badRequest("Two stops in a row are the same station.");
   }
 
   if (cursor && !CURSOR_PATTERN.test(cursor)) {
@@ -46,7 +60,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const page = await searchConnections(from, to, rounded, cursor);
+    const page = await searchConnections(from, to, rounded, via, cursor);
     return Response.json(page, {
       // Let the browser and Vercel's CDN reuse the answer for a while too.
       headers: { "Cache-Control": "public, max-age=300, s-maxage=900" },
