@@ -5,6 +5,7 @@
 import type { NightFilter } from "@/lib/nightTrain";
 import { MAX_MIN_CHANGE } from "@/lib/trip";
 import { inputClass } from "./StopsEditor";
+import NumberInput from "./NumberInput";
 
 const fieldLabel = "mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400";
 
@@ -26,16 +27,12 @@ export default function SearchFilters({ minChange, night, onMinChangeChange, onN
     <div className="flex flex-wrap gap-3">
       <label className="block w-44">
         <span className={fieldLabel}>Shortest change (min)</span>
-        <input
-          type="number"
+        <NumberInput
           min={0}
           max={MAX_MIN_CHANGE}
           step={5}
           value={minChange}
-          onChange={(e) => {
-            const value = Math.round(Number(e.target.value));
-            if (Number.isFinite(value)) onMinChangeChange(Math.min(Math.max(value, 0), MAX_MIN_CHANGE));
-          }}
+          onChange={onMinChangeChange}
           className={inputClass}
         />
         <span className="mt-1 block text-xs text-zinc-500">0 = the timetable&apos;s own change times</span>

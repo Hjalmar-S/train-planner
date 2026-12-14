@@ -8,6 +8,7 @@
 import type { Station } from "@/lib/transitous/types";
 import { DEFAULT_TIME, MAX_NIGHTS, MAX_STOPS, type Stay, type TripStop } from "@/lib/trip";
 import StationSearch from "./StationSearch";
+import NumberInput from "./NumberInput";
 
 export interface StopEntry extends TripStop {
   /** Stays the same when the stop is moved, so React keeps the right search field. */
@@ -69,15 +70,11 @@ function StayFields({ name, stay, onChange }: { name: string; stay: Stay | null;
         <div className="flex items-end gap-3 pl-6">
           <label className="block w-24">
             <span className={fieldLabel}>Nights</span>
-            <input
-              type="number"
+            <NumberInput
               min={0}
               max={MAX_NIGHTS}
               value={stay.nights}
-              onChange={(e) => {
-                const value = Math.round(Number(e.target.value));
-                if (Number.isFinite(value)) onChange({ ...stay, nights: Math.min(Math.max(value, 0), MAX_NIGHTS) });
-              }}
+              onChange={(nights) => onChange({ ...stay, nights })}
               className={inputClass}
             />
           </label>

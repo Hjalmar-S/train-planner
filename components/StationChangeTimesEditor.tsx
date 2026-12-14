@@ -4,6 +4,7 @@
 
 import { MAX_MIN_CHANGE } from "@/lib/trip";
 import type { StationChangeTimes } from "@/lib/stationChangeTimes";
+import NumberInput from "./NumberInput";
 
 interface Props {
   rules: StationChangeTimes;
@@ -23,17 +24,13 @@ export default function StationChangeTimesEditor({ rules, onChange }: Props) {
         <div key={station} className="flex items-center gap-2 text-sm">
           <span className="min-w-0 flex-1 truncate">{station}</span>
           <span className="text-zinc-500">at least</span>
-          <input
-            type="number"
+          <NumberInput
             min={0}
             max={MAX_MIN_CHANGE}
             step={5}
             value={rules[station]}
             aria-label={`Shortest change at ${station}, minutes`}
-            onChange={(e) => {
-              const value = Math.round(Number(e.target.value));
-              if (Number.isFinite(value)) onChange(station, Math.min(Math.max(value, 0), MAX_MIN_CHANGE));
-            }}
+            onChange={(minutes) => onChange(station, minutes)}
             className="w-20 rounded-lg border border-zinc-300 bg-white px-2 py-1 text-base dark:border-zinc-700 dark:bg-zinc-900"
           />
           <span className="text-zinc-500">min</span>
