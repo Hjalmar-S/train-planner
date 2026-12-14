@@ -4,6 +4,7 @@
 // Stops on the way are passed through ("via") unless the user chooses to stay there.
 // Each part between stays is searched on its own, one after the other, because the next part
 // starts the day you leave after your nights there.
+// The time can also mean "Arrive by" (the latest arrival at the destination), for trips without stays.
 // Searching only starts when the user clicks "Search" (each part may cost a call to Transitous).
 // The stops and dates are kept in the page's URL, so the trip can be shared and reloaded.
 
@@ -65,14 +66,14 @@ export interface LegResult {
   selectedIndex: number;
   /** Whether the chosen connection's details are open in the list. */
   expanded: boolean;
-  // For "Later trains": the search we did, and where Transitous said the next page starts.
+  // For "Later trains" / "Earlier trains": the search we did, and where Transitous said the next page starts.
   search?: URLSearchParams;
   laterCursor?: string;
+  earlierCursor?: string;
   loadingMore: boolean;
   moreError: string;
 }
 
-/** Ask our own /api/plan. Throws an Error with a readable message if it fails. */
 /**
  * The connection to show as chosen: the selected one, or (if the filters hide it)
  * the first one that is shown. -1 if none is shown.
@@ -81,6 +82,21 @@ function shownIndex(result: LegResult, isShown: (c: Connection) => boolean): num
   const selected = result.connections[result.selectedIndex];
   if (selected && isShown(selected)) return result.selectedIndex;
   return result.connections.findIndex(isShown);
+}
+
+/** The connection that arrives last (the best fit for "Arrive by"). */
+function latestArrival(connections: Connection[]): number {
+  let best = 0;
+  connections.forEach((c, i) => {
+    if (Date.parse(c.arrival.time) > Date.parse(connections[best].arrival.time)) best = i;
+  });
+  return best;
+}
+
+/** Ask our own /api/plan. Throws an Error with a readable message if it fails. */
+/** Was this part searched with "Arrive by"? (The form may have changed since.) */
+function arrivedBySearch(result: LegResult): boolean {
+  return result.search?.get("arriveBy") === "1";
 }
 
 async function fetchConnections(params: URLSearchParams): Promise<ConnectionsPage> {
@@ -106,6 +122,8 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   );
   const [chosenDate, setDate] = useState(initialTrip?.date ?? "");
   const [time, setTime] = useState(initialTrip?.time ?? DEFAULT_TIME);
+  // false = the time is when to leave; true = the latest arrival at the destination.
+  const [arriveBy, setArriveBy] = useState(initialTrip?.arriveBy ?? false);
   // Default date: tomorrow. "Tomorrow" is read in the browser, not when the page is built on the server.
   const tomorrow = useSyncExternalStore(noSubscription, () => todayIn(undefined, 1), () => "");
   const date = chosenDate || tomorrow;
@@ -132,7 +150,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
 
   // Keep the trip in the URL (without reloading the page), so it can be shared or bookmarked.
   const anyStation = stops.some((s) => s.station !== null);
-  const urlQuery = tripToSearchParams({ stops, date, time, minChange, night, stationChanges }).toString();
+  const urlQuery = tripToSearchParams({ stops, date, time, arriveBy, minChange, night, stationChanges }).toString();
   useEffect(() => {
     if (!tomorrow) return; // the date is not known yet
     // An empty trip gets a clean address without "?…".
@@ -171,7 +189,10 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   const allChosen = stops.every((s) => s.station !== null);
   const sameTwice = stops.some((s, i) => i > 0 && s.station && s.station.id === stops[i - 1].station?.id);
   const tooManyVia = segments.some((seg) => seg.via.length > MAX_VIA_STOPS);
-  const canSearch = allChosen && !sameTwice && !tooManyVia && date !== "" && time !== "" && !searching;
+  // "Arrive by" is only for trips searched in one go (no stays).
+  const arriveWithStays = arriveBy && segments.length > 1;
+  const canSearch =
+    allChosen && !sameTwice && !tooManyVia && !arriveWithStays && date !== "" && time !== "" && !searching;
 
   function updateResult(index: number, change: Partial<LegResult>) {
     setResults((current) => current.map((r, i) => (i === index ? { ...r, ...change } : r)));
@@ -199,16 +220,18 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     }));
     setResults(planned);
     setActiveLeg(0);
-    saveRecent({ stops, date, time, minChange, night, stationChanges });
+    saveRecent({ stops, date, time, arriveBy, minChange, night, stationChanges });
 
     let legDate = date;
     let legTime = time;
     for (let i = 0; i < planned.length; i++) {
       const { from, to, via } = planned[i];
-      const departure = localToUtc(legDate, legTime, from.tz);
-      const params = new URLSearchParams({ from: from.id, to: to.id, time: departure.toISOString() });
+      // The time is local at the start, or (for "Arrive by") local at the destination.
+      const moment = localToUtc(legDate, legTime, arriveBy ? to.tz : from.tz);
+      const params = new URLSearchParams({ from: from.id, to: to.id, time: moment.toISOString() });
       for (const station of via) params.append("via", station.id);
       if (minChange > 0) params.set("minChange", String(minChange));
+      if (arriveBy) params.set("arriveBy", "1");
 
       updateResult(i, { status: "loading", search: params });
       let page: ConnectionsPage;
@@ -218,7 +241,14 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
         updateResult(i, { status: "error", errorMessage: error instanceof Error ? error.message : "Search failed." });
         return; // the parts after this one stay "waiting"
       }
-      updateResult(i, { status: "done", connections: page.connections, laterCursor: page.laterCursor });
+      updateResult(i, {
+        status: "done",
+        connections: page.connections,
+        laterCursor: page.laterCursor,
+        earlierCursor: page.earlierCursor,
+        // When arriving by a time, start with the train that lets you leave as late as possible.
+        selectedIndex: arriveBy ? latestArrival(page.connections) : 0,
+      });
 
       // The next part starts after the first train that the filters show.
       const first = page.connections.find(isShown);
@@ -229,22 +259,35 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     }
   }
 
-  /** Fetch the next, later connections for one part and add them to the end of its list. */
-  async function loadLater(index: number) {
+  /**
+   * Fetch more connections for one part: later ones go to the end of its list,
+   * earlier ones (for "Arrive by") to the start.
+   */
+  async function loadMore(index: number, direction: "later" | "earlier") {
     const result = results[index];
-    if (!result?.laterCursor || !result.search) return;
+    const cursor = direction === "later" ? result?.laterCursor : result?.earlierCursor;
+    if (!cursor || !result.search) return;
     const params = new URLSearchParams(result.search);
-    params.set("cursor", result.laterCursor);
+    params.set("cursor", cursor);
 
     updateResult(index, { loadingMore: true, moreError: "" });
     try {
       const page = await fetchConnections(params);
       setResults((current) =>
-        current.map((r, i) =>
-          i === index
-            ? { ...r, connections: [...r.connections, ...page.connections], laterCursor: page.laterCursor, loadingMore: false }
-            : r,
-        ),
+        current.map((r, i) => {
+          if (i !== index) return r;
+          if (direction === "later") {
+            return { ...r, connections: [...r.connections, ...page.connections], laterCursor: page.laterCursor, loadingMore: false };
+          }
+          return {
+            ...r,
+            connections: [...page.connections, ...r.connections],
+            earlierCursor: page.earlierCursor,
+            // The chosen connection moves down the list by as many as were added before it.
+            selectedIndex: r.selectedIndex + page.connections.length,
+            loadingMore: false,
+          };
+        }),
       );
     } catch (error) {
       updateResult(index, {
@@ -271,6 +314,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     setStops([newStop(), newStop()]);
     setDate("");
     setTime(DEFAULT_TIME);
+    setArriveBy(false);
     setResults([]);
     setActiveLeg(0);
   }
@@ -286,6 +330,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     setStops(trip.stops.map((s) => newStop(s.station, s.stay)));
     setDate(trip.date);
     setTime(trip.time);
+    setArriveBy(trip.arriveBy);
     setMinChange(trip.minChange);
     setNight(trip.night);
     setStationChanges(trip.stationChanges);
@@ -312,8 +357,10 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
           stops={stops}
           date={date}
           time={time}
+          arriveBy={arriveBy}
           onDateChange={setDate}
           onTimeChange={setTime}
+          onArriveByChange={setArriveBy}
           onStationChange={(i, station) => updateStop(i, { station })}
           onStayChange={(i, stay) => updateStop(i, { stay })}
           onAddStop={addStop}
@@ -327,6 +374,11 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
         )}
         {sameTwice && (
           <p className="text-sm text-amber-700 dark:text-amber-400">Two stops in a row are the same station.</p>
+        )}
+        {arriveWithStays && (
+          <p className="text-sm text-amber-700 dark:text-amber-400">
+            “Arrive by” works for trips without stays. Choose “Depart after”, or untick “Stay here”.
+          </p>
         )}
         {tooManyVia && (
           <p className="text-sm text-amber-700 dark:text-amber-400">
@@ -389,9 +441,15 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
             expanded={active.expanded}
             onSelect={(i) => selectConnection(activeLeg, i)}
             onCollapse={() => updateResult(activeLeg, { expanded: false })}
-            onLoadLater={active.laterCursor ? () => loadLater(activeLeg) : undefined}
-            loadingLater={active.loadingMore}
-            laterError={active.moreError}
+            // "Arrive by" looks for earlier trains (later ones would arrive too late).
+            onLoadMore={
+              arrivedBySearch(active)
+                ? active.earlierCursor ? () => loadMore(activeLeg, "earlier") : undefined
+                : active.laterCursor ? () => loadMore(activeLeg, "later") : undefined
+            }
+            moreDirection={arrivedBySearch(active) ? "earlier" : "later"}
+            loadingMore={active.loadingMore}
+            moreError={active.moreError}
           />
         )}
       </div>
