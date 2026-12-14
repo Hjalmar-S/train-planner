@@ -228,8 +228,9 @@ export default function ConnectionList({
   const hidden = connections.length - shown.length;
   return (
     <section className="flex flex-col gap-2">
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-sm text-zinc-600 dark:text-zinc-400">
+      {/* The heading may wrap onto two lines, but the menu always stays on the same row to the right. */}
+      <div className="flex items-center justify-between gap-3">
+        <h2 className="min-w-0 text-sm text-zinc-600 dark:text-zinc-400">
           {shown.length} connections · {formatDate(first.time, first.tz)}
           {hidden > 0 && (
             <span className="text-zinc-500">
@@ -238,7 +239,7 @@ export default function ConnectionList({
             </span>
           )}
         </h2>
-        <label className="flex items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
+        <label className="flex shrink-0 items-center gap-2 text-sm text-zinc-600 dark:text-zinc-400">
           Sort by
           <select
             value={sortOrder}
