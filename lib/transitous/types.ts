@@ -165,6 +165,8 @@ export interface ConnectionLeg {
   to: ConnectionStop;
   /** The track the train runs on, thinned out to keep the answer small. */
   path: LatLon[];
+  /** Counted as a night train (see lib/nightTrain.ts). */
+  night: boolean;
 }
 
 /** One suggested journey, simplified for the browser. */

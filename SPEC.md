@@ -41,7 +41,7 @@ Endpoints vi använder:
 2. Frontend anropar `/api/plan` i vår backend med etapperna och valen.
 3. Backend kollar cachen. Annars anropas Transitous `plan` en gång per etapp.
 4. Svaret är en lista med resförslag (itineraries), vart och ett uppdelat i delsträckor (legs): tåg, tider, byten och en kodad polylinje.
-5. Backend filtrerar (nattåg), räknar CO2 och skickar en förenklad lista till frontend.
+5. Backend märker nattåg, räknar CO2 och skickar en förenklad lista till frontend. Frontend filtrerar på nattåg direkt, utan ny sökning.
 6. Frontend visar förslagen i en lista, en tidslinje och på kartan.
 
 ## Funktioner
@@ -66,12 +66,13 @@ Endpoints vi använder:
 
 ### 4. Nattåg av/på
 - Reglage: inkludera / exkludera / visa bara nattåg.
-- GTFS saknar oftast en egen nattågsflagga. Regel i `lib/nightTrain.ts`: en delsträcka räknas som nattåg om den avgår på kvällen och ankommer nästa morgon (gränser som konstanter, t.ex. avgång efter 19:00 och ankomst nästa dag efter 05:00). Kan kompletteras med kända linjenamn (t.ex. Nightjet).
+- GTFS saknar oftast en egen nattågsflagga. Regel i `lib/nightTrain.ts`: en delsträcka räknas som nattåg om den avgår på kvällen och ankommer nästa morgon (gränser som konstanter: avgång från 18:00 och ankomst nästa dag från 05:00). Kompletteras med Transitous läge `NIGHT_RAIL` och kända namn (NJ, EN, Nightjet, EuroNight, European Sleeper).
+- Valet sparas i URL:en (`night=exclude|only`) och filtrerar svaren direkt, utan nytt anrop.
 - Lyft fram nattåg som ett sätt att spara en hotellnatt.
 
 ### 5. Minsta bytestid
 - Reglage i minuter (t.ex. 0/10/20/30/45/60).
-- Skickas med i `plan`-anropet (parametern för minsta bytestid; kontrollera exakt namn i OpenAPI-specen).
+- Skickas med i `plan`-anropet som `minTransferTime` (minuter). 0 = tidtabellens egna bytestider. Sparas i URL:en (`change=20`). Ändrad bytestid kräver ny sökning.
 
 ### 6. Sparade resor
 - Spara etapper och valda förbindelser i Supabase, kopplat till konto (Supabase Auth). Delbar länk görs utan databas (resan kodad i URL:en, se fas 4). Supabase används för konton och sparade listor.
