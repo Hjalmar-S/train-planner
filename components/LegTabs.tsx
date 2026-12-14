@@ -1,4 +1,4 @@
-// One button per leg of the trip, with the chosen connection's times. Click a leg to see its connections.
+// One button per part of the trip (split where the user stays), with the chosen connection's times. Click a leg to see its connections.
 
 import type { Connection } from "@/lib/transitous/types";
 import { formatDate, formatTime } from "@/lib/time";
@@ -13,6 +13,7 @@ interface Props {
 }
 
 function summary(result: LegResult, connection: Connection | undefined): string {
+  if (result.status === "waiting") return "Waiting for the part before";
   if (result.status === "loading") return "Searching…";
   if (result.status === "error") return "Search failed";
   if (!connection) return "No connections";
@@ -45,6 +46,9 @@ export default function LegTabs({ results, chosen, activeIndex, onChoose }: Prop
                 <span className="font-medium">
                   {i + 1}. {result.from.name} → {result.to.name}
                 </span>
+                {result.via.length > 0 && (
+                  <span className="text-zinc-500">via {result.via.map((s) => s.name).join(", ")}</span>
+                )}
                 <span className="tabular-nums text-zinc-600 dark:text-zinc-400">{summary(result, connection)}</span>
                 {tooEarly && (
                   <span className="w-full text-xs text-amber-700 dark:text-amber-400">

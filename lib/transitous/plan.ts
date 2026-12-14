@@ -89,6 +89,7 @@ function toLeg(leg: PlanLeg): ConnectionLeg {
 /**
  * Search train connections from one station to another, departing at or after `time`.
  * `time` must be ISO 8601 in UTC, already rounded (it is part of the cache key).
+ * `via` (optional, at most 2) are stations the train journey must pass through, in order.
  * `cursor` (optional) comes from an earlier answer and gives the next, later connections.
  *
  * Answers are cached for about 15 minutes. Only a cache miss calls Transitous,
@@ -98,6 +99,7 @@ export async function searchConnections(
   fromStopId: string,
   toStopId: string,
   time: string,
+  via: string[] = [],
   cursor?: string,
 ): Promise<ConnectionsPage> {
   "use cache";
@@ -109,6 +111,8 @@ export async function searchConnections(
     toPlace: toStopId,
     time,
     numItineraries: String(CONNECTIONS_PER_PAGE),
+    // Stops on the way, comma-separated. No minimum stay: staying on the same train is fine.
+    ...(via.length > 0 ? { via: via.join(",") } : {}),
     // With a cursor, Transitous wants the original search unchanged plus the cursor.
     ...(cursor ? { pageCursor: cursor } : {}),
     // Trains only (RAIL covers high-speed, long-distance, night, regional and suburban trains).

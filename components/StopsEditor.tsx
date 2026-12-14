@@ -1,18 +1,17 @@
 "use client";
 
 // The list of stops in a trip: start → stops on the way → destination.
-// Each leg has its own departure date and time; each stop on the way has a number of nights.
+// The start has a departure date and time. A stop on the way is passed through by default;
+// tick "Stay here" to stay some nights and choose when to leave again.
 // Stops can be added, removed and moved up or down.
 
 import type { Station } from "@/lib/transitous/types";
-import type { LegTime } from "@/lib/trip";
-import { MAX_STOPS } from "@/lib/trip";
+import { DEFAULT_TIME, MAX_NIGHTS, MAX_STOPS, type Stay, type TripStop } from "@/lib/trip";
 import StationSearch from "./StationSearch";
 
-export interface StopEntry {
+export interface StopEntry extends TripStop {
   /** Stays the same when the stop is moved, so React keeps the right search field. */
   key: number;
-  station: Station | null;
 }
 
 export const inputClass =
@@ -21,17 +20,17 @@ export const inputClass =
 const smallButton =
   "rounded-md px-2 py-1 text-sm text-zinc-600 hover:bg-zinc-100 disabled:opacity-30 disabled:hover:bg-transparent dark:text-zinc-400 dark:hover:bg-zinc-800";
 
-const MAX_NIGHTS = 60;
+const fieldLabel = "mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400";
 
 interface Props {
   stops: StopEntry[];
-  /** `legs[i]` is when the leg from stop i leaves. Always one fewer than the stops. */
-  legs: LegTime[];
-  /** For each stop on the way: nights there (from arrival, or from the leg's date before a search). */
-  nights: (number | undefined)[];
+  /** Departure from the start. */
+  date: string;
+  time: string;
+  onDateChange: (date: string) => void;
+  onTimeChange: (time: string) => void;
   onStationChange: (index: number, station: Station | null) => void;
-  onLegChange: (index: number, change: Partial<LegTime>) => void;
-  onNightsChange: (stopIndex: number, nights: number) => void;
+  onStayChange: (index: number, stay: Stay | null) => void;
   onAddStop: () => void;
   onRemoveStop: (index: number) => void;
   onMoveStop: (index: number, direction: -1 | 1) => void;
@@ -43,40 +42,60 @@ function stopLabel(index: number, count: number): string {
   return `Stop ${index}`;
 }
 
-function LegFields({ leg, onChange }: { leg: LegTime; onChange: (change: Partial<LegTime>) => void }) {
+function TimeInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <div className="flex gap-3">
-      <label className="block w-40">
-        <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Date</span>
+    <label className="block w-32">
+      <span className={fieldLabel}>{label}</span>
+      <input type="time" required value={value} onChange={(e) => onChange(e.target.value)} className={inputClass} />
+    </label>
+  );
+}
+
+/** "Stay here" for a stop on the way, with nights and departure time when ticked. */
+function StayFields({ name, stay, onChange }: { name: string; stay: Stay | null; onChange: (s: Stay | null) => void }) {
+  return (
+    <div className="flex flex-col gap-2">
+      <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
         <input
-          type="date"
-          required
-          value={leg.date}
-          onChange={(e) => onChange({ date: e.target.value })}
-          className={inputClass}
+          type="checkbox"
+          checked={stay !== null}
+          onChange={(e) => onChange(e.target.checked ? { nights: 1, time: DEFAULT_TIME } : null)}
+          className="h-4 w-4"
         />
+        Stay in {name}
+        {stay === null && <span className="text-xs text-zinc-500">(otherwise the trip just passes through)</span>}
       </label>
-      <label className="block w-28">
-        <span className="mb-1 block text-xs font-medium text-zinc-600 dark:text-zinc-400">Depart after</span>
-        <input
-          type="time"
-          required
-          value={leg.time}
-          onChange={(e) => onChange({ time: e.target.value })}
-          className={inputClass}
-        />
-      </label>
+      {stay && (
+        <div className="flex items-end gap-3 pl-6">
+          <label className="block w-24">
+            <span className={fieldLabel}>Nights</span>
+            <input
+              type="number"
+              min={0}
+              max={MAX_NIGHTS}
+              value={stay.nights}
+              onChange={(e) => {
+                const value = Math.round(Number(e.target.value));
+                if (Number.isFinite(value)) onChange({ ...stay, nights: Math.min(Math.max(value, 0), MAX_NIGHTS) });
+              }}
+              className={inputClass}
+            />
+          </label>
+          <TimeInput label="Then depart after" value={stay.time} onChange={(time) => onChange({ ...stay, time })} />
+        </div>
+      )}
     </div>
   );
 }
 
 export default function StopsEditor({
   stops,
-  legs,
-  nights,
+  date,
+  time,
+  onDateChange,
+  onTimeChange,
   onStationChange,
-  onLegChange,
-  onNightsChange,
+  onStayChange,
   onAddStop,
   onRemoveStop,
   onMoveStop,
@@ -88,13 +107,14 @@ export default function StopsEditor({
       {stops.map((stop, i) => {
         const isFirst = i === 0;
         const isLast = i === count - 1;
+        const isStay = !isFirst && !isLast && stop.stay !== null;
         return (
           <li key={stop.key} className="flex gap-3">
-            {/* The line down the left side, with a dot for each stop. */}
+            {/* The line down the left side, with a dot for each stop (filled where the trip starts, stays or ends). */}
             <div className="flex w-3 flex-col items-center pt-9" aria-hidden>
               <span
                 className={`h-3 w-3 shrink-0 rounded-full border-2 border-zinc-700 dark:border-zinc-300 ${
-                  isFirst || isLast ? "bg-zinc-700 dark:bg-zinc-300" : "bg-white dark:bg-zinc-950"
+                  isFirst || isLast || isStay ? "bg-zinc-700 dark:bg-zinc-300" : "bg-white dark:bg-zinc-950"
                 }`}
               />
               {!isLast && <span className="w-0.5 flex-1 bg-zinc-300 dark:bg-zinc-700" />}
@@ -144,24 +164,29 @@ export default function StopsEditor({
                 </div>
               </div>
 
-              {!isFirst && !isLast && (
-                <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-                  <input
-                    type="number"
-                    min={0}
-                    max={MAX_NIGHTS}
-                    value={nights[i] ?? 0}
-                    onChange={(e) => {
-                      const value = Math.round(Number(e.target.value));
-                      if (Number.isFinite(value)) onNightsChange(i, Math.min(Math.max(value, 0), MAX_NIGHTS));
-                    }}
-                    className="w-16 rounded-lg border border-zinc-300 bg-white px-2 py-1 text-base dark:border-zinc-700 dark:bg-zinc-900"
-                  />
-                  nights in {stop.station?.name ?? "this stop"}
-                </label>
+              {isFirst && (
+                <div className="flex gap-3">
+                  <label className="block w-40">
+                    <span className={fieldLabel}>Date</span>
+                    <input
+                      type="date"
+                      required
+                      value={date}
+                      onChange={(e) => onDateChange(e.target.value)}
+                      className={inputClass}
+                    />
+                  </label>
+                  <TimeInput label="Depart after" value={time} onChange={onTimeChange} />
+                </div>
               )}
 
-              {!isLast && <LegFields leg={legs[i]} onChange={(change) => onLegChange(i, change)} />}
+              {!isFirst && !isLast && (
+                <StayFields
+                  name={stop.station?.name ?? "this stop"}
+                  stay={stop.stay}
+                  onChange={(stay) => onStayChange(i, stay)}
+                />
+              )}
             </div>
           </li>
         );

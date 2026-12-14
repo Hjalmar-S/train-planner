@@ -1,27 +1,66 @@
-// A trip with several stops: start → stop 1 → stop 2 → … → destination.
-// Between two stops there is a leg, which is searched on its own (one call to /api/plan per leg).
+// A trip with several stops: start → stops on the way → destination.
+//
+// By default a stop on the way is only passed through: the whole trip is searched in one go,
+// "via" those stops. If the user chooses to stay at a stop (for some nights), the trip is split there:
+// each part between two stays is a "segment" and is searched on its own (one call to /api/plan each).
 // The whole trip can be written into the page's URL, so it can be shared and reloaded.
 
 import type { Station } from "@/lib/transitous/types";
 
-/** Most stops in one trip (start and destination included). Each leg costs one search. */
+/** Most stops in one trip (start and destination included). */
 export const MAX_STOPS = 8;
 
-/** When one leg leaves: a local date and time at its departure station. */
-export interface LegTime {
-  /** "YYYY-MM-DD" */
-  date: string;
+/** Transitous can pass through at most this many stops in one search. */
+export const MAX_VIA_STOPS = 2;
+
+export const DEFAULT_TIME = "08:00";
+export const MAX_NIGHTS = 60;
+
+/** A stay at a stop on the way: how many nights, and when to leave afterwards (local time). */
+export interface Stay {
+  nights: number;
   /** "HH:MM" */
   time: string;
 }
 
-/** What the user has filled in. `stops[i]` → `stops[i + 1]` is leg `i`, leaving at `legs[i]`. */
-export interface Trip {
-  stops: (Station | null)[];
-  legs: LegTime[];
+export interface TripStop {
+  station: Station | null;
+  /** null = only pass through (change trains there if needed). Ignored for the start and destination. */
+  stay: Stay | null;
 }
 
-export const DEFAULT_TIME = "08:00";
+/** What the user has filled in. */
+export interface Trip {
+  stops: TripStop[];
+  /** Departure from the start: "YYYY-MM-DD" (empty = tomorrow) and "HH:MM". */
+  date: string;
+  time: string;
+}
+
+/** One part of the trip that is searched at once: from a stop, via some stops, to a stop. */
+export interface Segment {
+  /** Positions in the list of stops. */
+  from: number;
+  via: number[];
+  to: number;
+}
+
+/** Split the trip at every stop where the user stays. */
+export function segmentsOf(stops: TripStop[]): Segment[] {
+  const segments: Segment[] = [];
+  let current: Segment = { from: 0, via: [], to: 0 };
+  stops.forEach((stop, i) => {
+    if (i === 0) return;
+    const isLast = i === stops.length - 1;
+    if (isLast || stop.stay) {
+      segments.push({ ...current, to: i });
+      current = { from: i, via: [], to: 0 };
+    } else {
+      current.via.push(i);
+    }
+  });
+  return segments;
+}
 
 /** "2027-01-20" plus a number of days. */
 export function addDays(date: string, days: number): string {
@@ -31,18 +70,15 @@ export function addDays(date: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Whole days from one "YYYY-MM-DD" to another. */
-export function daysBetween(from: string, to: string): number {
-  return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
-}
-
 // ---------- the trip in the URL ----------
-// ?stop=<station>&stop=<station>&…&leg=2027-01-20T08:00&leg=…
+// ?date=2027-01-20&time=08:00&stop=<station>&stay=&stop=<station>&stay=2@10:00&…
 // A station is written as id|name|lat|lon|tz|countryCode|area (the browser escapes special characters).
+// Each stop has a "stay": empty to pass through, or "<nights>@<time>".
 
 const SEP = "|";
 const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 const TIME_PATTERN = /^\d{2}:\d{2}$/;
+const STAY_PATTERN = /^(\d{1,2})@(\d{2}:\d{2})$/;
 const MAX_PART_LENGTH = 200;
 
 function stationToText(station: Station): string {
@@ -86,11 +122,22 @@ function textToStation(text: string): Station | null {
   };
 }
 
+function textToStay(text: string | undefined): Stay | null {
+  const match = text?.match(STAY_PATTERN);
+  if (!match) return null;
+  return { nights: Math.min(Number(match[1]), MAX_NIGHTS), time: match[2] };
+}
+
 /** The trip as URL search parameters. Stops that are not chosen yet are left empty. */
 export function tripToSearchParams(trip: Trip): URLSearchParams {
   const params = new URLSearchParams();
-  for (const stop of trip.stops) params.append("stop", stop ? stationToText(stop) : "");
-  for (const leg of trip.legs) params.append("leg", `${leg.date}T${leg.time}`);
+  if (trip.date) params.set("date", trip.date);
+  params.set("time", trip.time);
+  trip.stops.forEach((stop, i) => {
+    params.append("stop", stop.station ? stationToText(stop.station) : "");
+    const onTheWay = i > 0 && i < trip.stops.length - 1;
+    params.append("stay", onTheWay && stop.stay ? `${stop.stay.nights}@${stop.stay.time}` : "");
+  });
   return params;
 }
 
@@ -98,17 +145,16 @@ export function tripToSearchParams(trip: Trip): URLSearchParams {
 export function tripFromSearchParams(params: URLSearchParams): Trip | null {
   const stopTexts = params.getAll("stop").slice(0, MAX_STOPS);
   if (stopTexts.length < 2) return null;
-  const stops = stopTexts.map((text) => (text ? textToStation(text) : null));
-
-  const legTexts = params.getAll("leg");
-  const legs: LegTime[] = [];
-  for (let i = 0; i < stops.length - 1; i++) {
-    const [date = "", time = ""] = (legTexts[i] ?? "").split("T");
-    legs.push({
-      // A missing date is filled in later (from the leg before, or tomorrow).
-      date: DATE_PATTERN.test(date) ? date : "",
-      time: TIME_PATTERN.test(time) ? time : DEFAULT_TIME,
-    });
-  }
-  return { stops, legs };
+  const stays = params.getAll("stay");
+  const date = params.get("date") ?? "";
+  const time = params.get("time") ?? "";
+  return {
+    stops: stopTexts.map((text, i) => ({
+      station: text ? textToStation(text) : null,
+      stay: i > 0 && i < stopTexts.length - 1 ? textToStay(stays[i]) : null,
+    })),
+    // A missing date becomes tomorrow.
+    date: DATE_PATTERN.test(date) ? date : "",
+    time: TIME_PATTERN.test(time) ? time : DEFAULT_TIME,
+  };
 }

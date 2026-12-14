@@ -7,7 +7,7 @@
 import "leaflet/dist/leaflet.css";
 import { useEffect } from "react";
 import { CircleMarker, MapContainer, Polyline, TileLayer, Tooltip, useMap } from "react-leaflet";
-import type { Connection, ConnectionStop, LatLon } from "@/lib/transitous/types";
+import type { Connection, LatLon } from "@/lib/transitous/types";
 import { legColor } from "@/lib/legColors";
 
 /** What the map shows before there is a connection: most of Europe. */
@@ -27,7 +27,14 @@ function FitToRoute({ connection }: { connection?: Connection }) {
   return null;
 }
 
-function StationDot({ stop, big }: { stop: ConnectionStop; big?: boolean }) {
+/** Anything with a name and a position: a station of the trip or a stop in a connection. */
+interface Point {
+  name: string;
+  lat: number;
+  lon: number;
+}
+
+function StationDot({ stop, big }: { stop: Point; big?: boolean }) {
   return (
     <CircleMarker
       center={[stop.lat, stop.lon]}
@@ -63,9 +70,11 @@ interface Props {
   connections: (Connection | undefined)[];
   /** The leg to draw in colour and zoom to. */
   activeIndex: number;
+  /** The stations chosen for the trip, shown as dots even before a search. */
+  stations: Point[];
 }
 
-export default function RouteMap({ connections, activeIndex }: Props) {
+export default function RouteMap({ connections, activeIndex, stations }: Props) {
   const active = connections[activeIndex];
 
   return (
@@ -80,14 +89,10 @@ export default function RouteMap({ connections, activeIndex }: Props) {
         (connection, i) => connection && i !== activeIndex && <ConnectionLines key={i} connection={connection} active={false} />,
       )}
       {active && <ConnectionLines connection={active} active />}
-      {/* A big dot at each stop of the trip (start and end of every leg) ... */}
-      {connections.map(
-        (connection, i) =>
-          connection && [
-            <StationDot key={`from-${i}`} stop={connection.departure} big />,
-            <StationDot key={`to-${i}`} stop={connection.arrival} big />,
-          ],
-      )}
+      {/* A big dot at each stop of the trip ... */}
+      {stations.map((station, i) => (
+        <StationDot key={`stop-${i}`} stop={station} big />
+      ))}
       {/* ... and a small one at each change within the active leg. */}
       {active?.legs.slice(1).map((leg, i) => <StationDot key={`change-${i}`} stop={leg.from} />)}
       <FitToRoute connection={active} />
