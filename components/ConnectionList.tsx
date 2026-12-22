@@ -4,7 +4,7 @@
 // some connections, and the list can be sorted by departure, travel time or changes. At each change, "Need more time here?" adds an own change time for that station.
 
 import type { Connection, ConnectionLeg, ConnectionStop } from "@/lib/transitous/types";
-import { legColor } from "@/lib/legColors";
+import { legColor, NIGHT_COLOR } from "@/lib/legColors";
 import { daysLater, formatDate, formatDuration, formatTime } from "@/lib/time";
 import { hasNightTrain, type NightFilter } from "@/lib/nightTrain";
 import type { StationChangeTimes } from "@/lib/stationChangeTimes";
@@ -27,7 +27,7 @@ function Time({ stop, relativeTo }: { stop: ConnectionStop; relativeTo?: Connect
 
 function NightBadge({ long }: { long?: boolean }) {
   return (
-    <span className="rounded-full bg-indigo-100 px-2 py-0.5 text-xs font-medium text-indigo-800 dark:bg-indigo-950 dark:text-indigo-200">
+    <span className="rounded-full px-2 py-0.5 text-xs font-medium text-white" style={{ backgroundColor: NIGHT_COLOR }}>
       Night train{long && " · saves a hotel night"}
     </span>
   );
@@ -105,7 +105,7 @@ function ConnectionCard({
         if (event.key === "Escape" && expanded) onCollapse();
       }}
       className={`rounded-xl border ${
-        selected ? "border-zinc-500 dark:border-zinc-400" : "border-zinc-200 dark:border-zinc-800"
+        selected ? "border-accent-line ring-1 ring-accent-line" : "border-zinc-200 dark:border-zinc-800"
       }`}
     >
       <button
@@ -157,7 +157,7 @@ function ConnectionCard({
                     )}
                   </p>
                 )}
-                <LegRow leg={leg} start={departure} color={legColor(i)} />
+                <LegRow leg={leg} start={departure} color={legColor(i, leg.night)} />
               </div>
             ))}
           </ol>

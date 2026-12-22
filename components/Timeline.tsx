@@ -28,7 +28,7 @@ export default function Timeline({ connection }: { connection: Connection }) {
           <div
             key={i}
             className="absolute inset-y-0 flex flex-wrap overflow-hidden rounded-sm text-xs font-medium text-white"
-            style={{ left: `${left}%`, width: `max(${width}%, 4px)`, backgroundColor: legColor(i) }}
+            style={{ left: `${left}%`, width: `max(${width}%, 4px)`, backgroundColor: legColor(i, leg.night) }}
             title={`${leg.name}: ${leg.from.name} → ${leg.to.name}, ${formatDuration(secondsBetween(leg.from.time, leg.to.time))}`}
           >
             {/* A name that doesn't fit wraps to a second line, which is outside the block and so not visible.
