@@ -47,7 +47,7 @@ function stopLabel(index: number, count: number): string {
 
 function TimeInput({ label, value, onChange }: { label: string; value: string; onChange: (v: string) => void }) {
   return (
-    <label className="block w-32">
+    <label className="block w-36">
       <span className={fieldLabel}>{label}</span>
       <input type="time" required value={value} onChange={(e) => onChange(e.target.value)} className={inputClass} />
     </label>
