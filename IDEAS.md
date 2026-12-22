@@ -16,7 +16,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [x] **Rensa och senaste sökningar:** knappen "Clear" tömmer resan och resultaten (filtren står kvar). De 5 senaste sökta resorna sparas i webbläsarens localStorage (bara på den egna enheten) och visas när formuläret är tomt. Klick fyller i resan igen utan att söka; "Forget these" tömmer listan.
 - [x] **Sortera resförslag:** "Sort by" ovanför listan: avgångstid (standard), kortast restid eller färst byten. Sorterar bara det som redan visas, inget nytt anrop. Lika värden avgörs av byten → restid → avgång. Valet gäller alla etapper men sparas inte i URL:en.
 - [x] **Framme senast ("Arrive by"):** välj "Depart after" eller "Arrive by" vid tiden. "Arrive by" söker tåg som är framme vid målet senast den tiden (destinationens lokala tid) och visar "Earlier trains" i stället för "Later trains". Fungerar för resor utan övernattningar. Sparas i URL:en (`arrive=1`).
-- [x] **Nytt utseende:** sidan får plats på telefon, typsnittet Geist, formuläret fälls ihop till en rad efter sökning ("Edit trip" öppnar det igen), större tider och tågnamn i tidslinjen, vinröd som egen färg, mörkblå nattåg i listan och på kartan, bredare karta.
+- [x] **Nytt utseende:** sidan får plats på telefon, typsnittet Geist, formuläret fälls ihop till en rad efter sökning ("Edit trip" öppnar det igen), större tider och tågnamn i tidslinjen, vinröd som egen färg, gråblå nattåg i listan och på kartan, bredare karta.
 - [ ] **Interrail-kalkyl:** lönar sig passet jämfört med styckbiljetter? (kräver en priskälla – Transitous har inga priser)
 - [ ] **Liveläge:** förseningar och inställda tåg från realtidsdata.
 - [ ] **Restidskarta:** vart når man på X timmar från en station? (tung användning – kräver egen MOTIS-server)

@@ -1,7 +1,7 @@
 "use client";
 
 // Map with the chosen connection for each leg of the trip. Uses Leaflet with OpenStreetMap tiles.
-// The leg being looked at is drawn in colour (one colour per train, night trains always dark blue); the other legs are grey.
+// The leg being looked at is drawn in colour (one colour per train, night trains always grey-blue); the other legs are grey.
 // Leaflet needs the browser's `window`, so this component is only loaded in the browser (see TripPlanner).
 
 import "leaflet/dist/leaflet.css";
