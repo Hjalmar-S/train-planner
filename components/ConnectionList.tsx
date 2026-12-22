@@ -284,7 +284,7 @@ export default function ConnectionList({
         <p className="text-sm text-zinc-600 dark:text-zinc-400">
           {nightFilter === "only"
             ? `None of these connections fits your settings. Try “${moreLabel}”, or search from the evening (e.g. 18:00) to find night trains.`
-            : `None of these connections fits your settings. Try “${moreLabel}”, or change the settings above.`}
+            : `None of these connections fits your settings. Try “${moreLabel}”, or change your settings.`}
         </p>
       )}
       {shown.map(({ connection, index }) => (
