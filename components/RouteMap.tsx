@@ -1,7 +1,7 @@
 "use client";
 
 // Map with the chosen connection for each leg of the trip. Uses Leaflet with OpenStreetMap tiles.
-// The leg being looked at is drawn in colour (one colour per train); the other legs are grey.
+// The leg being looked at is drawn in colour (one colour per train, night trains always dark blue); the other legs are grey.
 // Leaflet needs the browser's `window`, so this component is only loaded in the browser (see TripPlanner).
 
 import "leaflet/dist/leaflet.css";
@@ -56,7 +56,7 @@ function ConnectionLines({ connection, active }: { connection: Connection; activ
       positions={leg.path}
       pathOptions={
         active
-          ? { color: legColor(i), weight: 5, opacity: 0.85 }
+          ? { color: legColor(i, leg.night), weight: 5, opacity: 0.85 }
           : { color: OTHER_LEG_COLOR, weight: 4, opacity: 0.8 }
       }
     >
