@@ -40,6 +40,7 @@ import {
   subscribeRecent,
   type RecentSearch,
 } from "@/lib/recentSearches";
+import TripSummary from "./TripSummary";
 import StopsEditor, { type StopEntry } from "./StopsEditor";
 import RecentSearches from "./RecentSearches";
 import LegTabs from "./LegTabs";
@@ -147,6 +148,22 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   const [results, setResults] = useState<LegResult[]>([]);
   const [activeLeg, setActiveLeg] = useState(0);
   const searching = results.some((r) => r.status === "loading");
+  // After a search the form is folded into a short summary, until the user clicks "Edit trip".
+  const [formOpen, setFormOpen] = useState(true);
+  // The trip as it was last searched, to know if the form has changed since.
+  const [searchedTrip, setSearchedTrip] = useState("");
+  // Leaves out the filters that work without a new search.
+  const tripToSearch = tripToSearchParams({
+    stops,
+    date,
+    time,
+    arriveBy,
+    minChange,
+    night: "include",
+    stationChanges: {},
+  }).toString();
+  // The form can be closed without searching again if the results still belong to the trip in it.
+  const canClose = results.length > 0 && tripToSearch === searchedTrip;
 
   // Keep the trip in the URL (without reloading the page), so it can be shared or bookmarked.
   const anyStation = stops.some((s) => s.station !== null);
@@ -219,6 +236,8 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
       moreError: "",
     }));
     setResults(planned);
+    setSearchedTrip(tripToSearch);
+    setFormOpen(false);
     setActiveLeg(0);
     saveRecent({ stops, date, time, arriveBy, minChange, night, stationChanges });
 
@@ -315,6 +334,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     setDate("");
     setTime(DEFAULT_TIME);
     setArriveBy(false);
+    setFormOpen(true);
     setResults([]);
     setActiveLeg(0);
   }
@@ -349,7 +369,21 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
     // Desktop: form and results on the left, map on the right (it stays in view while scrolling).
     // Phone: form, then map, then results. grid-cols-1 keeps the column from growing wider than the screen.
     <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+      {!formOpen && (
+        <TripSummary
+          stops={stops}
+          date={date}
+          time={time}
+          arriveBy={arriveBy}
+          minChange={minChange}
+          night={night}
+          stationChanges={stationChanges}
+          onEdit={() => setFormOpen(true)}
+        />
+      )}
+      {/* Only hidden, not removed, so the search fields keep their text. */}
       <form
+        hidden={!formOpen}
         onSubmit={search}
         className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
       >
@@ -387,11 +421,22 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
         )}
         <div className="flex flex-wrap items-center gap-3">
           <p className="w-full text-xs text-zinc-500 sm:w-auto">Times are local time at each station.</p>
+          {canClose && (
+            <button
+              type="button"
+              onClick={() => setFormOpen(false)}
+              className="rounded-lg px-3 py-2 text-base underline hover:bg-zinc-100 dark:hover:bg-zinc-900 sm:ml-auto"
+            >
+              Close
+            </button>
+          )}
           <button
             type="button"
             onClick={clearTrip}
             disabled={searching || (!anyStation && results.length === 0)}
-            className="rounded-lg border border-zinc-300 px-4 py-2 text-base hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-900 sm:ml-auto"
+            className={`rounded-lg border border-zinc-300 px-4 py-2 text-base hover:bg-zinc-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-zinc-700 dark:hover:bg-zinc-900 ${
+              canClose ? "" : "sm:ml-auto"
+            }`}
           >
             Clear
           </button>
