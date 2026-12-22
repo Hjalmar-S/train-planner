@@ -13,7 +13,7 @@ const MAIN_WORDS = new Set([
   "s", "sentralstasjon", // Norwegian (Oslo S)
   "centraal", // Dutch
   "centrale", "cle", "termini", // Italian
-  "hln", // Czech and Slovak (hlavní nádraží)
+  "hln", // Czech and Slovak (hl.n., hl.st., hlavní nádraží)
   "glowny", "centralna", // Polish
   "keleti", // Budapest has no "central" station; Keleti has most international trains
 ]);
@@ -38,7 +38,8 @@ function words(text: string): string[] {
     .replace(/ø/g, "o")
     .normalize("NFD")
     .replace(/\p{M}/gu, "")
-    .replace(/\bhl\.\s*n\./g, "hln")
+    .replace(/\bhl\.\s*(n|st)\.|\bhlavni nadrazi\b/g, "hln")
+    .replace(/\bf\.s\./g, "") // "Torino Porta Susa F.S.": the Italian railways, not a main station
     .replace(/\bc\.le\b/g, "cle")
     .split(/[^\p{L}\p{N}]+/u)
     .filter(Boolean);
