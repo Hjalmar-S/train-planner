@@ -347,8 +347,8 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
 
   return (
     // Desktop: form and results on the left, map on the right (it stays in view while scrolling).
-    // Phone: form, then map, then results.
-    <div className="grid items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+    // Phone: form, then map, then results. grid-cols-1 keeps the column from growing wider than the screen.
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
       <form
         onSubmit={search}
         className="flex flex-col gap-2 rounded-xl border border-zinc-200 p-4 dark:border-zinc-800"
@@ -386,7 +386,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
           </p>
         )}
         <div className="flex flex-wrap items-center gap-3">
-          <p className="text-xs text-zinc-500">Times are local time at each station.</p>
+          <p className="w-full text-xs text-zinc-500 sm:w-auto">Times are local time at each station.</p>
           <button
             type="button"
             onClick={clearTrip}
