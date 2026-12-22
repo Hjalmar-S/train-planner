@@ -24,6 +24,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [ ] **Bytesvarning:** flagga byten mellan olika operatörer eller stationer.
 - [ ] **Exportera:** delbar länk, kalenderfil (.ics), utskrift.
 - [ ] **Bokningslänkar:** länka varje delsträcka till operatörens bokningssida.
+- [x] **Huvudstationen först i söket:** stadens huvudstation visas överst med märket "Main station", och samma station från flera tidtabellskällor visas bara en gång. Övriga stationer i staden går fortfarande att välja.
 - [ ] **Engelska stationsnamn:** sök och visa städer med engelskt namn (t.ex. "Rome" hittar Roma Termini, "Munich" hittar München Hbf). Transitous ger stationens lokala namn.
 - [ ] **Tester:** Vitest för nattågsregel och CO2-beräkning.
 

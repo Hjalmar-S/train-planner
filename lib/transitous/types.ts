@@ -52,6 +52,8 @@ export interface GeocodeMatch {
 export interface Station {
   id: string;
   name: string;
+  /** True if this is the city's main station. */
+  main?: boolean;
   /** City or municipality, if it adds information beyond the name. */
   area?: string;
   /** ISO country code, e.g. "DE". */

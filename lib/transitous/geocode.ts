@@ -1,6 +1,7 @@
 // Station search on top of Transitous geocode.
 import { cacheLife } from "next/cache";
 import { transitousGet } from "./client";
+import { isMainStation, rankStations } from "./rankStations";
 import type { GeocodeMatch, Mode, Station } from "./types";
 
 /** A stop counts as a train station if it has at least one of these modes. */
@@ -15,7 +16,7 @@ const TRAIN_MODES: Mode[] = [
 ];
 
 /** How many matches we ask Transitous for (some are bus/tram stops or duplicates that we drop). */
-const FETCH_COUNT = 20;
+const FETCH_COUNT = 60;
 /** How many stations we show in the dropdown. */
 export const MAX_STATIONS = 8;
 
@@ -41,6 +42,7 @@ function toStation(match: GeocodeMatch): Station {
   return {
     id: match.id,
     name: match.name,
+    main: isMainStation(match) || undefined,
     area,
     countryCode: match.country,
     country: countryName(match.country),
@@ -69,17 +71,5 @@ export async function searchStations(query: string): Promise<Station[]> {
     numResults: String(FETCH_COUNT),
   });
 
-  const stations: Station[] = [];
-  const seen = new Set<string>();
-  for (const match of matches) {
-    if (!isTrainStation(match)) continue;
-    // The same station can come from several data feeds. Keep the first (best) one.
-    // "Paris-Est" and "Paris Est" count as the same name.
-    const key = `${match.name.toLowerCase().replace(/[^\p{L}\p{N}]/gu, "")}|${match.country}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
-    stations.push(toStation(match));
-    if (stations.length >= MAX_STATIONS) break;
-  }
-  return stations;
+  return rankStations(matches.filter(isTrainStation), query).slice(0, MAX_STATIONS).map(toStation);
 }
