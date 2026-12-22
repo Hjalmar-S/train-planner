@@ -33,8 +33,9 @@ function NightBadge({ long }: { long?: boolean }) {
   );
 }
 
-function minutesBetween(a: string, b: string): number {
-  return Math.round((Date.parse(b) - Date.parse(a)) / 60_000);
+/** "25 min" or "1 h 10 min". */
+function timeBetween(a: string, b: string): string {
+  return formatDuration((Date.parse(b) - Date.parse(a)) / 1000);
 }
 
 function LegRow({ leg, start, color }: { leg: ConnectionLeg; start: ConnectionStop; color: string }) {
@@ -69,10 +70,10 @@ function LegRow({ leg, start, color }: { leg: ConnectionLeg; start: ConnectionSt
   );
 }
 
-/** "Change at Köpenhamn H (25 min) · Hamburg Hbf (40 min)" */
+/** "Change at Köpenhamn H (25 min) · Hamburg Hbf (1 h 10 min)" */
 function ChangesLine({ legs }: { legs: ConnectionLeg[] }) {
   if (legs.length < 2) return null;
-  const changes = legs.slice(1).map((leg, i) => `${leg.from.name} (${minutesBetween(legs[i].to.time, leg.from.time)} min)`);
+  const changes = legs.slice(1).map((leg, i) => `${leg.from.name} (${timeBetween(legs[i].to.time, leg.from.time)})`);
   return <p className="truncate text-xs text-zinc-500">Change at {changes.join(" · ")}</p>;
 }
 
@@ -113,25 +114,24 @@ function ConnectionCard({
         aria-expanded={expanded}
         className="flex w-full flex-col gap-2 rounded-xl p-4 text-left hover:bg-zinc-50 dark:hover:bg-zinc-900"
       >
-        <span className="flex w-full flex-wrap items-baseline gap-x-4 gap-y-1">
-          <span className="text-lg font-semibold">
+        <span className="flex w-full flex-wrap items-baseline gap-x-3 gap-y-1 sm:gap-x-4">
+          <span className="text-xl font-semibold tracking-tight sm:text-2xl">
             <Time stop={departure} /> – <Time stop={arrival} relativeTo={departure} />
           </span>
-          <span className="text-sm text-zinc-600 dark:text-zinc-400">{formatDuration(connection.duration)}</span>
+          <span className="text-sm font-medium">{formatDuration(connection.duration)}</span>
           <span className="text-sm text-zinc-600 dark:text-zinc-400">
             {connection.transfers === 0
               ? "Direct"
               : `${connection.transfers} change${connection.transfers > 1 ? "s" : ""}`}
           </span>
-          <span className="w-full truncate text-sm text-zinc-500 sm:w-auto sm:flex-1 sm:text-right">
-            {legs.map((leg) => leg.name).join(" → ")}
-          </span>
+          {hasNightTrain(connection) && (
+            <span className="sm:ml-auto">
+              <NightBadge long />
+            </span>
+          )}
+          {/* The timeline shows the train names, but screen readers skip it. */}
+          <span className="sr-only">{legs.map((leg) => leg.name).join(", ")}</span>
         </span>
-        {hasNightTrain(connection) && (
-          <span>
-            <NightBadge long />
-          </span>
-        )}
         <Timeline connection={connection} />
         <ChangesLine legs={legs} />
       </button>
@@ -142,7 +142,7 @@ function ConnectionCard({
               <div key={i}>
                 {i > 0 && (
                   <p className="py-1 pl-[4.25rem] text-xs text-amber-700 dark:text-amber-400">
-                    Change · {minutesBetween(legs[i - 1].to.time, leg.from.time)} min
+                    Change · {timeBetween(legs[i - 1].to.time, leg.from.time)}
                     {leg.from.name !== legs[i - 1].to.name && ` · go to ${leg.from.name}`}
                     {stationChanges[leg.from.name] === undefined ? (
                       <button
@@ -255,7 +255,7 @@ export default function ConnectionList({
       {/* The heading may wrap onto two lines, but the menu always stays on the same row to the right. */}
       <div className="flex items-center justify-between gap-3">
         <h2 className="min-w-0 text-sm text-zinc-600 dark:text-zinc-400">
-          {shown.length} connections · {formatDate(first.time, first.tz)}
+          {shown.length} {shown.length === 1 ? "connection" : "connections"} · {formatDate(first.time, first.tz)}
           {hidden > 0 && (
             <span className="text-zinc-500">
               {" "}
