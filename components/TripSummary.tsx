@@ -56,7 +56,8 @@ export default function TripSummary({
           {stops.map((stop, i) => (
             <span key={i}>
               {stopText(stop)}
-              {i < stops.length - 1 && " →"}
+              {/* "\u00a0" is a space that doesn't break, so the arrow stays with the name. */}
+              {i < stops.length - 1 && "\u00a0→"}
             </span>
           ))}
         </p>

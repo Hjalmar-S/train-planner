@@ -16,8 +16,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [x] **Rensa och senaste sökningar:** knappen "Clear" tömmer resan och resultaten (filtren står kvar). De 5 senaste sökta resorna sparas i webbläsarens localStorage (bara på den egna enheten) och visas när formuläret är tomt. Klick fyller i resan igen utan att söka; "Forget these" tömmer listan.
 - [x] **Sortera resförslag:** "Sort by" ovanför listan: avgångstid (standard), kortast restid eller färst byten. Sorterar bara det som redan visas, inget nytt anrop. Lika värden avgörs av byten → restid → avgång. Valet gäller alla etapper men sparas inte i URL:en.
 - [x] **Framme senast ("Arrive by"):** välj "Depart after" eller "Arrive by" vid tiden. "Arrive by" söker tåg som är framme vid målet senast den tiden (destinationens lokala tid) och visar "Earlier trains" i stället för "Later trains". Fungerar för resor utan övernattningar. Sparas i URL:en (`arrive=1`).
-- [x] **Huvudstationen först i söket:** stadens huvudstation visas överst med märket "Main station", och samma station från flera tidtabellskällor visas bara en gång. Övriga stationer i staden går fortfarande att välja.
-- [~] **Nytt utseende:** ett steg i taget. Klart: sidan får plats på telefon, typsnittet Geist används, formuläret fälls ihop till en rad efter sökning ("Edit trip" öppnar det igen). Kvar: tydligare resförslag, egen färg (inte gult), nattåg i egen färg, bredare karta.
+- [~] **Nytt utseende:** ett steg i taget. Klart: sidan får plats på telefon, typsnittet Geist används, formuläret fälls ihop till en rad efter sökning ("Edit trip" öppnar det igen), större tider och tågnamn i tidslinjen. Kvar: egen färg (inte gult), nattåg i egen färg, bredare karta.
 - [ ] **Interrail-kalkyl:** lönar sig passet jämfört med styckbiljetter? (kräver en priskälla – Transitous har inga priser)
 - [ ] **Liveläge:** förseningar och inställda tåg från realtidsdata.
 - [ ] **Restidskarta:** vart når man på X timmar från en station? (tung användning – kräver egen MOTIS-server)
@@ -25,6 +24,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [ ] **Bytesvarning:** flagga byten mellan olika operatörer eller stationer.
 - [ ] **Exportera:** delbar länk, kalenderfil (.ics), utskrift.
 - [ ] **Bokningslänkar:** länka varje delsträcka till operatörens bokningssida.
+- [x] **Huvudstationen först i söket:** stadens huvudstation visas överst med märket "Main station", och samma station från flera tidtabellskällor visas bara en gång. Övriga stationer i staden går fortfarande att välja.
 - [ ] **Engelska stationsnamn:** sök och visa städer med engelskt namn (t.ex. "Rome" hittar Roma Termini, "Munich" hittar München Hbf). Transitous ger stationens lokala namn.
 - [ ] **Tester:** Vitest för nattågsregel och CO2-beräkning.
 
