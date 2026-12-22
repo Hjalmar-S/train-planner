@@ -50,6 +50,7 @@ Endpoints vi använder:
 - Fält med autokomplettering. Anropa `/api/stations` först efter ca 300 ms paus i skrivandet och från minst 2 tecken.
 - Filtrera till stationer/hållplatser. Visa land i listan (skilj Frankfurt (Main) från Frankfurt (Oder)).
 - Spara stationens ID och koordinater, inte bara namnet.
+- Engelska och svenska stadsnamn översätts till det lokala namnet före sökningen ("Cologne" → "Köln") med ordlistan i `lib/transitous/cityNames.ts`. Bara städer i listan fungerar.
 - Samma station från flera tidtabellskällor (t.ex. "Stockholm C" och "Stockholm Central") visas som en träff.
 - Stadens huvudstation visas överst med märket "Main station", sedan stationer med fjärrtåg, sedan övriga. Huvudstationen känns igen på namnet (Hbf, C, Centrale, hl.n. …) och på att fjärrtåg stannar där (`lib/transitous/rankStations.ts`). Städer utan tydlig huvudstation (Paris, London) får inget märke.
 - Cacha stationssök länge (t.ex. 24 h).

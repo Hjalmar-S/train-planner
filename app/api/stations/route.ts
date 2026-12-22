@@ -1,6 +1,7 @@
 // GET /api/stations?q=frankfurt
 // Returns a list of train stations matching the text. Calls Transitous geocode (cached).
 import type { NextRequest } from "next/server";
+import { toLocalName } from "@/lib/transitous/cityNames";
 import { searchStations } from "@/lib/transitous/geocode";
 
 const MIN_LENGTH = 2;
@@ -17,7 +18,7 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const stations = await searchStations(query);
+    const stations = await searchStations(toLocalName(query));
     return Response.json(
       { stations },
       {

@@ -25,7 +25,7 @@ Status: [ ] ej påbörjad · [~] pågår · [x] klar
 - [ ] **Exportera:** delbar länk, kalenderfil (.ics), utskrift.
 - [ ] **Bokningslänkar:** länka varje delsträcka till operatörens bokningssida.
 - [x] **Huvudstationen först i söket:** stadens huvudstation visas överst med märket "Main station", och samma station från flera tidtabellskällor visas bara en gång. Övriga stationer i staden går fortfarande att välja.
-- [ ] **Engelska stationsnamn:** sök och visa städer med engelskt namn (t.ex. "Rome" hittar Roma Termini, "Munich" hittar München Hbf). Transitous ger stationens lokala namn.
+- [x] **Engelska och svenska stadsnamn:** "Cologne", "Rome" och "Prag" hittar Köln, Roma Termini och Praha. En ordlista (`lib/transitous/cityNames.ts`) översätter vanliga europeiska städer före sökningen. Stationerna visas med sina lokala namn.
 - [ ] **Tester:** Vitest för nattågsregel och CO2-beräkning.
 
 ## Öppna frågor
