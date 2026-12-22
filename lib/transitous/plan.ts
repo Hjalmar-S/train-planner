@@ -25,7 +25,7 @@ const PATH_POINT_SPACING_KM = 2;
  * The same station can come from two timetable sources under different names
  * (e.g. "Köpenhamn H" from the Swedish data and "København H" from the Danish).
  */
-const SAME_STATION_KM = 0.3;
+export const SAME_STATION_KM = 0.3;
 
 function toStop(place: Place, time: string): ConnectionStop {
   return { name: place.name, time, tz: place.tz, track: place.track, lat: place.lat, lon: place.lon };
