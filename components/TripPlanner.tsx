@@ -366,9 +366,9 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
   const stations = stops.flatMap((s) => (s.station ? [s.station] : []));
 
   return (
-    // Desktop: form and results on the left, map on the right (it stays in view while scrolling).
+    // Desktop: form and results on the left (at most 36rem), map on the rest to the right (it stays in view while scrolling).
     // Phone: form, then map, then results. grid-cols-1 keeps the column from growing wider than the screen.
-    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2 lg:grid-rows-[auto_1fr]">
+    <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)] xl:grid-cols-[36rem_minmax(0,1fr)] lg:grid-rows-[auto_1fr]">
       {!formOpen && (
         <TripSummary
           stops={stops}
@@ -443,7 +443,7 @@ export default function TripPlanner({ initialTrip }: { initialTrip: Trip | null 
           <button
             type="submit"
             disabled={!canSearch}
-            className="rounded-lg bg-zinc-900 px-5 py-2 text-base font-medium text-white hover:bg-zinc-700 disabled:cursor-not-allowed disabled:opacity-40 dark:bg-zinc-100 dark:text-zinc-900 dark:hover:bg-zinc-300"
+            className="rounded-lg bg-accent px-5 py-2 text-base font-medium text-white hover:bg-accent-hover disabled:cursor-not-allowed disabled:opacity-40"
           >
             {searching ? "Searching…" : "Search"}
           </button>

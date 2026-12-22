@@ -39,7 +39,7 @@ export default function LegTabs({ results, chosen, activeIndex, onChoose }: Prop
                 aria-current={active ? "step" : undefined}
                 className={`flex w-full flex-wrap items-baseline gap-x-3 rounded-lg border px-3 py-2 text-left text-sm ${
                   active
-                    ? "border-zinc-500 bg-zinc-50 dark:border-zinc-400 dark:bg-zinc-900"
+                    ? "border-accent-line bg-zinc-50 ring-1 ring-accent-line dark:bg-zinc-900"
                     : "border-zinc-200 hover:bg-zinc-50 dark:border-zinc-800 dark:hover:bg-zinc-900"
                 }`}
               >

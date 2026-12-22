@@ -71,7 +71,7 @@ export default function TripSummary({
         // The Search button disappears with the form, so the keyboard focus moves here.
         autoFocus
         onClick={onEdit}
-        className="shrink-0 rounded-lg border border-zinc-300 bg-white px-4 py-2 text-base font-medium hover:bg-zinc-100 dark:border-zinc-700 dark:bg-zinc-950 dark:hover:bg-zinc-800"
+        className="shrink-0 rounded-lg bg-accent px-4 py-2 text-base font-medium text-white hover:bg-accent-hover"
       >
         Edit trip
       </button>
